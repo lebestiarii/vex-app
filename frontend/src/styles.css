@@ -47,6 +47,11 @@
     --chip-blue-bg: #eff6ff;
     --chip-blue-border: #bfdbfe;
     --chip-blue-text: #1d4ed8;
+    --floating-pill-bg: #ffffff;
+    --floating-pill-border: #d8dee9;
+    --floating-pill-active-bg: #dbeafe;
+    --floating-pill-active-border: #60a5fa;
+    --floating-pill-active-text: #1e40af;
 
     --chip-neutral-bg: #f3f4f6;
     --chip-neutral-border: #e5e7eb;
@@ -124,6 +129,11 @@
     --chip-blue-bg: rgba(59, 130, 246, 0.15);
     --chip-blue-border: rgba(96, 165, 250, 0.34);
     --chip-blue-text: #93c5fd;
+    --floating-pill-bg: #1c1c21;
+    --floating-pill-border: #383840;
+    --floating-pill-active-bg: #172a52;
+    --floating-pill-active-border: #3b82f6;
+    --floating-pill-active-text: #dbeafe;
 
     --chip-neutral-bg: #27272a;
     --chip-neutral-border: #3f3f46;

@@ -13,10 +13,10 @@ Vex renders two distinct desktop windows from the same Angular 22 bundle and Go/
 1. **Search HUD Window (Daily Driver — `/`):**
    - **Frameless & transparent**, hidden from Dock/Taskbar, auto-hides on `Escape` (when query is empty) or window blur **unless `Stay Awake (☕)` is active**.
    - **Width Presets (`uiSize`):** `460` (Compact) · `480` (**Default**) · `560` (Comfy) · `620` (Wide), persisted in Go `UserPrefs` (`~/.vex/config.json`) with `localStorage` fallback.
-   - **Zero Modal Resize Choreography:** Never auto-expand or shrink the Search HUD to `620×620` for management views; never wrap Modules, Patterns, or Settings inside in-HUD `<dialog>` modals or `⚙` popovers.
+   - **Zero Modal Resize Choreography:** Never auto-expand or shrink the Search HUD to `620×620` for management views; never wrap Modules or Patterns inside in-HUD `<dialog>` modals (use the compact `[⚙]` quick-settings popover with **Open Vex Studio** at the top for quick toggles, and open the native **Vex Studio** window for full management/authoring).
 2. **Vex Studio Window (Management & Authoring — `/studio` or `?window=studio`):**
    - **Real native OS window** (standard macOS traffic lights / Windows min-max-close rendered natively by Wails v3 — **NEVER** render fake OS chrome or `⌘`/`⌥`/`Win` glyphs inside Angular components).
-   - Visible in Taskbar/`Alt+Tab`/`Cmd+Tab` while open, freely resizable (`920×680` default, `720×540` min), stays open on blur, and opens **front and center** on the active monitor (single-instance; re-focuses if already open).
+   - Visible in Taskbar/`Alt+Tab`/`Cmd+Tab` while open, freely resizable (`920×680` default, `720×540` min), stays open on blur, and opens **front and center** on the active monitor (single-instance; re-focuses if already open). While Vex Studio is focused, a Stay-Awake Search HUD yields `AlwaysOnTop` so the HUD never covers Studio, automatically restoring `AlwaysOnTop` on Studio blur/close.
    - Houses **Modules & MCP** (Installed Modules vs. Starter Catalog + live MCP status + `[Copy Client JSON]`), **Pattern Rules** (top Live Test bar, Enabled toggle, example/entity chips, `Live GET`/`Live MCP` badges, collapsible `Edit JSON`), **Create / Author** (new cards, modules, patterns), and **Preferences** (HUD Style, Width, Bottom Cascade Direction, Theme, Animations, Launch at Login, Stay Awake default).
    - Syncs preference/data changes to the Search HUD live via Wails v3 events.
 
@@ -28,7 +28,7 @@ Vex renders two distinct desktop windows from the same Angular 22 bundle and Go/
 - **No `+` button** in the Search HUD (creation lives in Vex Studio).
 - **Search Input (`flex: 1`):** Left search icon + input; inside far-right `[✕]` clear button rendered **only** when `query().length > 0`.
 - **`[☕]` Stay Awake Toggle (`28×28px` borderless ghost button):** Directly left of `⚙`, wired to Go `SetStayAwake`/`GetStayAwake` (keeps the Search HUD pinned open on blur and toggles `window.SetAlwaysOnTop(enabled)`, wrapped in `application.InvokeAsync` on macOS — **not** OS sleep prevention). Uses `aria-pressed` and tooltip `"Stay Awake: keep Vex open on top"` — muted outline when off, subtle warm amber pill tint when active. Also supports local `Ctrl+Shift+P` when the HUD has focus.
-- **`[⚙]` Open Vex Studio (`28×28px` borderless ghost button):** Directly opens/focuses the native Vex Studio window (no popover).
+- **`[⚙]` Quick Settings Popover (`28×28px` borderless ghost button):** Opens an animated quick-settings popover with **`Open Vex Studio ↗`** as the top primary option (plus Modules & MCP / Pattern Rules jump links) followed by quick toggles for HUD Style, Theme, Animations, and UI Size (pops upward on `data-anchor="bottom"`).
 
 ### User-Selectable HUD Styles (`hudStyle`: `"classic"` | `"floating-deck"`)
 1. **`"classic"`:** Unified boxed Rolodex container (`max-height: 680px` internal scroll, Light/Dark canvas surface, compact `26px` bottom status bar).
@@ -36,7 +36,7 @@ Vex renders two distinct desktop windows from the same Angular 22 bundle and Go/
    - Detached floating search bar with transparent gaps separating it from cards (no enclosing box, no footer bar, and hidden scrollbar in `.frame-scroll.is-floating` while preserving wheel/trackpad/keyboard scroll).
    - **Empty Query (Resting Deck):** Pinned + Recent cards tuck tightly behind Card #1 (measured dynamically via `--deck-card-h`, `9px` peeks at `scale(0.955)` / `scale(0.91)`). Hovering, scrolling, pressing `ArrowDown`, or `Tab`/`Shift+Tab` focusing into the deck smoothly fans cards out (`280ms` spring + `--deck-i` stagger) into separated full-width cards (`gap: 8px`); moving the pointer off the deck smoothly glides them back into the peeking stack (`180ms` anti-flicker delay, delaying downward OS window shrink by `270ms` so the glide never clips) while remembering expanded card state (`[stowed]`) to auto-restore on re-hover.
    - **Stay Awake (`☕`) Active-Search Idle Stow:** During an active search with `Stay Awake` enabled, leaving the HUD and working in another window for `7s` smoothly stows expanded cards and tucks the results into the 3-card peeking stack with the last-hovered/focused card promoted to the top; hovering or focusing back immediately fans the full ranked list out and restores remembered expanded cards.
-   - **Active Query:** Immediately renders matches as separated, detached full-width floating cards (`gap: 8px`). Adaptive multi-module scope pills (`2+` modules) float in the gap with high-contrast opaque/near-opaque surfaces.
+   - **Active Query:** Immediately renders matches as separated, detached full-width floating cards (`gap: 8px`). Adaptive multi-module scope pills (`2+` modules) float in the gap with **100% opaque** high-contrast surfaces (`--floating-pill-bg` / `--floating-pill-active-bg`) so desktop/terminal text never bleeds through.
    - **Shadow-Bleed Guard:** Scrollable detached card lists must use generous inner padding paired with matching negative margins (`padding: 4px 18px 24px 18px; margin: -4px -18px -24px -18px`) inside a Wails window with `>=20px` transparent buffer so drop shadows never clip.
 
 ---

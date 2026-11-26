@@ -18,10 +18,13 @@ import { ToastRegionComponent } from './components/toast-region.component';
 import {
   CardNode,
   HUDAnchorMode,
+  HUDStyle,
   StudioSection,
+  ThemePreference,
+  UISizePreset,
   UserPrefs,
 } from './models/card-node.model';
-import { MAX_PINS, RolodexStateService } from './services/rolodex-state.service';
+import { MAX_PINS, RolodexStateService, UI_SIZE_PRESETS } from './services/rolodex-state.service';
 import { VexBridgeService } from './services/vex-bridge.service';
 
 export interface ScopePill {
@@ -153,9 +156,12 @@ const WINDOW_SHRINK_SETTLE_MS = 270;
                 <button
                   type="button"
                   class="ghost-icon-btn studio-btn"
-                  aria-label="Open Vex Studio"
-                  title="Open Vex Studio"
-                  (click)="openStudio('preferences')"
+                  [class.is-active]="settingsOpen()"
+                  aria-label="Settings"
+                  aria-haspopup="dialog"
+                  [attr.aria-expanded]="settingsOpen()"
+                  title="Quick settings & Vex Studio"
+                  (click)="toggleSettingsMenu($event)"
                 >
                   <svg viewBox="0 0 16 16" aria-hidden="true">
                     <circle cx="8" cy="8" r="2.2" fill="none" stroke="currentColor" stroke-width="1.4" />
@@ -168,6 +174,146 @@ const WINDOW_SHRINK_SETTLE_MS = 270;
                     />
                   </svg>
                 </button>
+              </div>
+            </div>
+
+            <div
+              class="settings-popover"
+              [class.is-open]="settingsOpen()"
+              [attr.aria-hidden]="!settingsOpen()"
+              [attr.inert]="!settingsOpen() ? '' : null"
+              role="dialog"
+              aria-label="Quick settings"
+              (click)="$event.stopPropagation()"
+            >
+              <div class="popover-section">
+                <button
+                  type="button"
+                  class="studio-launch-btn"
+                  (click)="openStudioFromMenu('preferences')"
+                >
+                  <span class="studio-launch-copy">
+                    <span class="studio-launch-title">Open Vex Studio</span>
+                    <span class="studio-launch-sub">Modules, patterns, create &amp; full settings</span>
+                  </span>
+                  <span class="studio-launch-arrow" aria-hidden="true">↗</span>
+                </button>
+
+                <div class="popover-quick-links">
+                  <button
+                    type="button"
+                    class="settings-item"
+                    (click)="openStudioFromMenu('modules')"
+                  >
+                    <span>Modules &amp; MCP</span>
+                    <span class="settings-count-badge font-mono">{{ installedModulesCount() }}</span>
+                  </button>
+                  <button
+                    type="button"
+                    class="settings-item"
+                    (click)="openStudioFromMenu('patterns')"
+                  >
+                    <span>Pattern Rules</span>
+                    <span class="settings-count-badge font-mono">{{ activePatternRulesCount() }}</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="settings-divider" role="separator"></div>
+
+              <div class="popover-section">
+                <div class="popover-section-label">HUD Style</div>
+                <div class="segmented-control style-control" role="radiogroup" aria-label="HUD Style">
+                  <button
+                    type="button"
+                    role="radio"
+                    class="seg-btn"
+                    [class.is-active]="state.hudStyle() === 'classic'"
+                    [attr.aria-checked]="state.hudStyle() === 'classic'"
+                    (click)="selectHUDStyle('classic')"
+                  >
+                    Classic
+                  </button>
+                  <button
+                    type="button"
+                    role="radio"
+                    class="seg-btn"
+                    [class.is-active]="state.hudStyle() === 'floating-deck'"
+                    [attr.aria-checked]="state.hudStyle() === 'floating-deck'"
+                    (click)="selectHUDStyle('floating-deck')"
+                  >
+                    Floating Deck
+                  </button>
+                </div>
+              </div>
+
+              <div class="settings-divider" role="separator"></div>
+
+              <div class="popover-section">
+                <div class="popover-section-label">Appearance</div>
+                <div class="setting-row">
+                  <span class="setting-row-label">Theme</span>
+                  <div class="segmented-control theme-control" role="radiogroup" aria-label="Theme">
+                    @for (opt of themeOptions; track opt.value) {
+                      <button
+                        type="button"
+                        role="radio"
+                        class="seg-btn"
+                        [class.is-active]="state.themePreference() === opt.value"
+                        [attr.aria-checked]="state.themePreference() === opt.value"
+                        (click)="selectTheme(opt.value)"
+                      >
+                        {{ opt.label }}
+                      </button>
+                    }
+                  </div>
+                </div>
+                <div class="setting-row">
+                  <span class="setting-row-label">Animations</span>
+                  <div class="segmented-control motion-control" role="radiogroup" aria-label="Animations">
+                    <button
+                      type="button"
+                      role="radio"
+                      class="seg-btn"
+                      [class.is-active]="state.animationsEnabled()"
+                      [attr.aria-checked]="state.animationsEnabled()"
+                      (click)="selectAnimations(true)"
+                    >
+                      On
+                    </button>
+                    <button
+                      type="button"
+                      role="radio"
+                      class="seg-btn"
+                      [class.is-active]="!state.animationsEnabled()"
+                      [attr.aria-checked]="!state.animationsEnabled()"
+                      (click)="selectAnimations(false)"
+                    >
+                      Off
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="settings-divider" role="separator"></div>
+
+              <div class="popover-section">
+                <div class="popover-section-label">UI Size</div>
+                <div class="segmented-control size-control" role="radiogroup" aria-label="UI Size">
+                  @for (preset of uiSizeOptions; track preset.size) {
+                    <button
+                      type="button"
+                      role="radio"
+                      class="seg-btn"
+                      [class.is-active]="state.uiSize() === preset.size"
+                      [attr.aria-checked]="state.uiSize() === preset.size"
+                      [title]="preset.label"
+                      (click)="selectUISize(preset.size)"
+                    >
+                      {{ preset.size }}
+                    </button>
+                  }
+                </div>
               </div>
             </div>
 
@@ -624,7 +770,8 @@ const WINDOW_SHRINK_SETTLE_MS = 270;
         height: 15px;
       }
 
-      .ghost-icon-btn:hover {
+      .ghost-icon-btn:hover,
+      .ghost-icon-btn.is-active {
         background: var(--bg-subtle);
         color: var(--text-primary);
       }
@@ -634,6 +781,220 @@ const WINDOW_SHRINK_SETTLE_MS = 270;
         background: var(--chip-amber-bg);
         border-color: var(--chip-amber-border);
         color: var(--stay-awake-ink);
+      }
+
+      /* Animated Quick-Settings Popover anchored to gear button */
+      .settings-popover {
+        position: absolute;
+        top: calc(100% + 6px);
+        inset-inline-end: 0;
+        z-index: 40;
+        width: 262px;
+        padding: 9px;
+        border-radius: 12px;
+        border: 1px solid var(--border-l0);
+        background: var(--surface-l0);
+        box-shadow: var(--shadow-floating);
+        display: none;
+        flex-direction: column;
+        gap: 7px;
+        opacity: 0;
+        transform: scale(0.95) translateY(-5px);
+        transform-origin: top right;
+        transition:
+          opacity 150ms ease,
+          transform 190ms cubic-bezier(0.22, 1.15, 0.36, 1),
+          display 190ms allow-discrete;
+        --wails-draggable: no-drag;
+      }
+
+      .widget-frame[data-anchor='bottom'] .settings-popover {
+        top: auto;
+        bottom: calc(100% + 6px);
+        transform: scale(0.95) translateY(5px);
+        transform-origin: bottom right;
+      }
+
+      .settings-popover.is-open {
+        display: flex;
+        opacity: 1;
+        transform: scale(1) translateY(0);
+      }
+
+      @starting-style {
+        .settings-popover.is-open {
+          opacity: 0;
+          transform: scale(0.95) translateY(-5px);
+        }
+      }
+
+      .popover-section {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+      }
+
+      .popover-section-label {
+        font-size: 10.5px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--text-muted);
+        padding-inline: 4px;
+      }
+
+      .studio-launch-btn {
+        width: 100%;
+        padding: 8px 10px;
+        border-radius: 9px;
+        border: 1px solid var(--chip-blue-border);
+        background: var(--chip-blue-bg);
+        color: var(--chip-blue-text);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        cursor: pointer;
+        text-align: start;
+        transition: filter 120ms ease, transform 150ms cubic-bezier(0.22, 1.35, 0.36, 1);
+      }
+
+      .studio-launch-btn:hover {
+        filter: brightness(1.04);
+      }
+
+      .studio-launch-btn:active {
+        transform: scale(0.97);
+      }
+
+      .studio-launch-copy {
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+        min-width: 0;
+      }
+
+      .studio-launch-title {
+        font-size: 13px;
+        font-weight: 700;
+        line-height: 1.25;
+      }
+
+      .studio-launch-sub {
+        font-size: 11px;
+        opacity: 0.85;
+        line-height: 1.25;
+      }
+
+      .studio-launch-arrow {
+        font-size: 14px;
+        font-weight: 700;
+        flex-shrink: 0;
+      }
+
+      .popover-quick-links {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+
+      .settings-item {
+        width: 100%;
+        min-block-size: 28px;
+        padding: 4px 8px;
+        border: 0;
+        border-radius: 7px;
+        background: transparent;
+        color: var(--text-primary);
+        font-size: 12.5px;
+        font-weight: 500;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        cursor: pointer;
+        text-align: start;
+        transition: background-color 120ms ease;
+      }
+
+      .settings-item:hover {
+        background: var(--surface-hover);
+      }
+
+      .settings-count-badge {
+        min-width: 22px;
+        padding: 1px 7px;
+        border-radius: 999px;
+        border: 1px solid var(--border-nested);
+        background: var(--bg-subtle);
+        color: var(--text-secondary);
+        font-size: 11px;
+        font-weight: 600;
+        text-align: center;
+      }
+
+      .settings-divider {
+        height: 1px;
+        margin: 1px 2px;
+        background: var(--border-divider);
+      }
+
+      .segmented-control {
+        display: grid;
+        grid-auto-flow: column;
+        grid-auto-columns: 1fr;
+        gap: 2px;
+        padding: 2px;
+        border-radius: 8px;
+        border: 1px solid var(--border-nested);
+        background: var(--bg-subtle);
+      }
+
+      .seg-btn {
+        min-block-size: 24px;
+        padding: 2px 6px;
+        border: 0;
+        border-radius: 6px;
+        background: transparent;
+        color: var(--text-secondary);
+        font-size: 11px;
+        font-weight: 600;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: background-color 120ms ease, color 120ms ease;
+      }
+
+      .seg-btn:hover {
+        color: var(--text-primary);
+      }
+
+      .seg-btn.is-active {
+        background: var(--surface-l0);
+        color: var(--text-primary);
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+      }
+
+      .setting-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 2px 4px;
+      }
+
+      .setting-row-label {
+        font-size: 12.5px;
+        font-weight: 500;
+        color: var(--text-primary);
+        flex-shrink: 0;
+      }
+
+      .theme-control {
+        width: 152px;
+      }
+
+      .motion-control {
+        width: 82px;
       }
 
       /* Classic Adaptive Scope Pills */
@@ -705,11 +1066,11 @@ const WINDOW_SHRINK_SETTLE_MS = 270;
 
       .floating-scope-pill {
         height: 26px;
-        padding: 0 10px;
-        background: var(--surface-l0);
-        border-color: var(--border-l0);
+        padding: 0 11px;
+        background: var(--floating-pill-bg);
+        border-color: var(--floating-pill-border);
         color: var(--text-primary);
-        box-shadow: var(--shadow-card);
+        box-shadow: var(--shadow-floating);
       }
 
       .scope-pill:hover {
@@ -717,10 +1078,22 @@ const WINDOW_SHRINK_SETTLE_MS = 270;
         color: var(--text-primary);
       }
 
+      .floating-scope-pill:hover {
+        background: var(--surface-hover);
+        border-color: var(--glow-border);
+      }
+
       .scope-pill.is-active {
         background: var(--chip-blue-bg);
         border-color: var(--chip-blue-border);
         color: var(--chip-blue-text);
+      }
+
+      .floating-scope-pill.is-active {
+        background: var(--floating-pill-active-bg);
+        border-color: var(--floating-pill-active-border);
+        color: var(--floating-pill-active-text);
+        box-shadow: var(--shadow-floating);
       }
 
       .frame-scroll {
@@ -988,15 +1361,29 @@ export class AppComponent implements OnInit {
 
   readonly maxPins = MAX_PINS;
   readonly isStudioWindow = signal<boolean>(AppComponent.detectStudioWindow());
+  readonly uiSizeOptions: readonly { size: UISizePreset; label: string }[] = [
+    { size: 460, label: 'Compact (460px)' },
+    { size: 480, label: 'Standard (480px)' },
+    { size: 560, label: 'Comfy (560px)' },
+    { size: 620, label: 'Wide (620px)' },
+  ];
+  readonly themeOptions: readonly { value: ThemePreference; label: string }[] = [
+    { value: 'light', label: 'Light' },
+    { value: 'dark', label: 'Dark' },
+    { value: 'system', label: 'System' },
+  ];
 
   readonly query = signal<string>('');
   readonly searchCards = signal<CardNode[]>([]);
   readonly recentCards = signal<CardNode[]>([]);
   readonly totalIndexedCount = signal<number>(0);
+  readonly installedModulesCount = signal<number>(0);
+  readonly activePatternRulesCount = signal<number>(0);
   readonly moduleNamesById = signal<Record<string, string>>({});
   readonly activeScope = signal<string>('all');
   readonly selectedIndex = signal<number>(-1);
   readonly loading = signal<boolean>(false);
+  readonly settingsOpen = signal<boolean>(false);
   readonly deckFanned = signal<boolean>(false);
   readonly searchIdleTucked = signal<boolean>(false);
   readonly hudStowed = signal<boolean>(false);
@@ -1224,7 +1611,56 @@ export class AppComponent implements OnInit {
   }
 
   openStudio(section: StudioSection = 'preferences'): void {
+    this.settingsOpen.set(false);
     void this.bridge.openStudio?.(section);
+  }
+
+  toggleSettingsMenu(event: MouseEvent): void {
+    event.stopPropagation();
+    this.settingsOpen.update((open) => !open);
+    if (this.settingsOpen()) {
+      this.cancelAutoTuck();
+      void this.refreshMetadataCounts();
+    }
+    this.scheduleResizeFn?.(true);
+  }
+
+  openStudioFromMenu(section: StudioSection): void {
+    this.settingsOpen.set(false);
+    this.scheduleResizeFn?.(true);
+    this.openStudio(section);
+  }
+
+  selectHUDStyle(style: HUDStyle): void {
+    this.state.setHUDStyle(style);
+    this.persistPrefsPatch({ hudStyle: style });
+    this.scheduleResizeFn?.(true);
+  }
+
+  selectUISize(size: UISizePreset): void {
+    if (!UI_SIZE_PRESETS.includes(size)) return;
+    const prevWidth = this.state.uiSize();
+    this.state.setUISize(size);
+    this.persistPrefsPatch({ uiSize: size });
+    if (size !== prevWidth) {
+      this.triggerResizeJelly();
+    }
+    this.scheduleResizeFn?.(true);
+  }
+
+  selectTheme(pref: ThemePreference): void {
+    this.state.setThemePreference(pref);
+    this.persistPrefsPatch({ theme: pref });
+  }
+
+  selectAnimations(enabled: boolean): void {
+    this.state.setAnimationsEnabled(enabled);
+    this.persistPrefsPatch({ animationsEnabled: enabled });
+  }
+
+  private persistPrefsPatch(patch: Partial<UserPrefs>): void {
+    this.cachedPrefs = { ...this.cachedPrefs, ...patch };
+    void this.bridge.setUserPrefs?.(this.cachedPrefs);
   }
 
   toggleStayAwake(): void {
@@ -1553,6 +1989,14 @@ export class AppComponent implements OnInit {
     }
   }
 
+  @HostListener('document:click')
+  onDocumentClick(): void {
+    if (this.settingsOpen()) {
+      this.settingsOpen.set(false);
+      this.scheduleResizeFn?.(true);
+    }
+  }
+
   @HostListener('window:keydown', ['$event'])
   onKeyDown(event: KeyboardEvent): void {
     if (this.isStudioWindow()) {
@@ -1573,6 +2017,12 @@ export class AppComponent implements OnInit {
     }
 
     if (event.key === 'Escape') {
+      if (this.settingsOpen()) {
+        event.preventDefault();
+        this.settingsOpen.set(false);
+        this.scheduleResizeFn?.(true);
+        return;
+      }
       if (this.query().trim()) {
         event.preventDefault();
         this.clearQuery();
@@ -1746,7 +2196,10 @@ export class AppComponent implements OnInit {
       }
       if (!frameEl.isConnected) return;
       const targetShellWidth = this.activeShellWidth();
-      const targetShellHeight = Math.ceil(frameEl.getBoundingClientRect().height);
+      let targetShellHeight = Math.ceil(frameEl.getBoundingClientRect().height);
+      if (this.settingsOpen()) {
+        targetShellHeight = Math.max(targetShellHeight, 450);
+      }
       const nextWidth = targetShellWidth + WINDOW_BUFFER;
       const nextHeight = targetShellHeight > 0 ? targetShellHeight + WINDOW_BUFFER : 0;
       if (
@@ -1867,7 +2320,11 @@ export class AppComponent implements OnInit {
 
   private async refreshMetadataCounts(): Promise<void> {
     try {
-      const modules = (await this.bridge.listModules?.()) ?? [];
+      const [modules, rules] = await Promise.all([
+        this.bridge.listModules?.() ?? Promise.resolve([]),
+        this.bridge.listPatternRules?.() ?? Promise.resolve([]),
+      ]);
+      this.installedModulesCount.set(modules.length);
       const nameMap: Record<string, string> = {};
       for (const m of modules) {
         if (m.id && m.name) {
@@ -1875,6 +2332,7 @@ export class AppComponent implements OnInit {
         }
       }
       this.moduleNamesById.set(nameMap);
+      this.activePatternRulesCount.set(rules.filter((r) => r.enabled !== false).length);
     } catch {
       // ignore metadata count errors
     }

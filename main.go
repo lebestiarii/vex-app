@@ -166,12 +166,31 @@ func main() {
 		e.Cancel()
 		application.InvokeAsync(func() {
 			studioWin.Hide()
+			if backend.AppService.GetStayAwake() {
+				launcherWin.SetAlwaysOnTop(true)
+			}
+		})
+	})
+
+	// Never let a Stay-Awake always-on-top Search HUD cover Vex Studio while Studio is focused.
+	studioWin.OnWindowEvent(events.Common.WindowFocus, func(_ *application.WindowEvent) {
+		application.InvokeAsync(func() {
+			launcherWin.SetAlwaysOnTop(false)
+		})
+	})
+	studioWin.OnWindowEvent(events.Common.WindowLostFocus, func(_ *application.WindowEvent) {
+		application.InvokeAsync(func() {
+			if backend.AppService.GetStayAwake() {
+				launcherWin.SetAlwaysOnTop(true)
+			}
 		})
 	})
 
 	openStudio := func(section string) {
 		norm := NormalizeStudioSection(section)
 		application.InvokeAsync(func() {
+			// Yield always-on-top while Studio comes front-and-center so the HUD never blocks it.
+			launcherWin.SetAlwaysOnTop(false)
 			if !studioWin.IsVisible() {
 				screen, _ := launcherWin.GetScreen()
 				if screen == nil {

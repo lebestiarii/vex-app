@@ -149,7 +149,7 @@ describe('AppComponent', () => {
     expect(fixture.componentInstance.recentEmptyCards().map((c) => c.id)).toEqual(['guide-hbl']);
   });
 
-  it('renders refined HUD header ([Search [X]] [☕] [⚙]), zero + button, zero dialogs/popovers, and wires Stay Awake & Studio', async () => {
+  it('renders refined HUD header ([Search [X]] [☕] [⚙]), zero + button, animated quick-settings popover with Open Vex Studio at top, and wires Stay Awake', async () => {
     TestBed.configureTestingModule({
       imports: [AppComponent],
       providers: [{ provide: VexBridgeService, useValue: bridgeMock }],
@@ -158,9 +158,9 @@ describe('AppComponent', () => {
     const fixture = TestBed.createComponent(AppComponent);
     await fixture.whenStable();
 
-    // Zero + button, zero dialogs, zero in-HUD settings popovers
+    // Zero + button, zero dialogs, closed settings popover initially
     expect(fixture.nativeElement.querySelector('button[aria-label="Quick add"]')).toBeNull();
-    expect(fixture.nativeElement.querySelector('.settings-popover')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.settings-popover.is-open')).toBeNull();
     expect(fixture.nativeElement.querySelector('dialog')).toBeNull();
     expect(fixture.nativeElement.querySelector('.input-clear-btn')).toBeNull();
 
@@ -176,7 +176,7 @@ describe('AppComponent', () => {
     expect(actionBtns.length).toBe(2);
     expect(actionBtns[0].classList.contains('stay-awake-btn')).toBe(true);
     expect(actionBtns[0].getAttribute('aria-pressed')).toBe('false');
-    expect(actionBtns[1].getAttribute('aria-label')).toBe('Open Vex Studio');
+    expect(actionBtns[1].getAttribute('aria-label')).toBe('Settings');
 
     // Clicking [☕] toggles Stay Awake aria-pressed & calls bridge.setStayAwake
     actionBtns[0].click();
@@ -191,9 +191,37 @@ describe('AppComponent', () => {
     expect(actionBtns[0].getAttribute('aria-pressed')).toBe('false');
     expect(bridgeMock.setStayAwake).toHaveBeenCalledWith(false);
 
-    // Clicking [⚙] opens Vex Studio directly
+    // Clicking [⚙] opens animated quick-settings popover with Open Vex Studio at top
     actionBtns[1].click();
+    await fixture.whenStable();
+    const popover = fixture.nativeElement.querySelector('.settings-popover.is-open') as HTMLElement | null;
+    expect(popover).not.toBeNull();
+    const firstBtn = popover!.querySelector('button') as HTMLButtonElement;
+    expect(firstBtn.classList.contains('studio-launch-btn')).toBe(true);
+    expect(firstBtn.textContent).toContain('Open Vex Studio');
+
+    // Quick UI Size button inside popover resizes & triggers jelly wiggle
+    const sizeBtns = Array.from(popover!.querySelectorAll('.size-control .seg-btn')) as HTMLButtonElement[];
+    sizeBtns[2].click(); // 560
+    await fixture.whenStable();
+    expect(fixture.componentInstance.state.uiSize()).toBe(560);
+    expect(bridgeMock.setUserPrefs).toHaveBeenCalledWith(expect.objectContaining({ uiSize: 560 }));
+
+    // Clicking Open Vex Studio closes popover and invokes bridge.openStudio
+    firstBtn.click();
+    await fixture.whenStable();
+    expect(fixture.nativeElement.querySelector('.settings-popover.is-open')).toBeNull();
     expect(bridgeMock.openStudio).toHaveBeenCalledWith('preferences');
+
+    // Escape closes an open settings popover without clearing query or hiding HUD
+    actionBtns[1].click();
+    await fixture.whenStable();
+    expect(fixture.nativeElement.querySelector('.settings-popover.is-open')).not.toBeNull();
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await fixture.whenStable();
+    expect(fixture.nativeElement.querySelector('.settings-popover.is-open')).toBeNull();
+    expect(fixture.componentInstance.query()).toBe('176');
+    expect(bridgeMock.hideWindow).not.toHaveBeenCalled();
   });
 
   it('switches between Classic and Floating Deck styles, peeks/fans empty deck, and unstacks cleanly when data-motion="off"', async () => {
@@ -411,11 +439,13 @@ describe('AppComponent', () => {
     ).filter((el) => Number((el as HTMLElement).getAttribute('tabindex')) > 0);
     expect(positiveTab.length).toBe(0);
 
-    // Verify DOM order matches logical Tab order:
+    // Verify visible (non-inert) DOM order matches logical Tab order:
     // Search Input -> [X] -> [☕] -> [⚙] -> Scope Pills -> Card #1 Header -> Pin -> Card #2 Header -> Pin
-    const focusables = Array.from(
-      fixture.nativeElement.querySelectorAll('.widget-frame input, .widget-frame button')
-    ) as HTMLElement[];
+    const focusables = (
+      Array.from(
+        fixture.nativeElement.querySelectorAll('.widget-frame input, .widget-frame button')
+      ) as HTMLElement[]
+    ).filter((el) => !el.closest('[inert]') && !el.closest('[aria-hidden="true"]'));
     expect(focusables[0].id).toBe('rolodex-search');
     expect(focusables[1].classList.contains('input-clear-btn')).toBe(true);
     expect(focusables[2].classList.contains('stay-awake-btn')).toBe(true);
