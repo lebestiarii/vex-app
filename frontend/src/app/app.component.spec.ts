@@ -191,14 +191,22 @@ describe('AppComponent', () => {
     expect(actionBtns[0].getAttribute('aria-pressed')).toBe('false');
     expect(bridgeMock.setStayAwake).toHaveBeenCalledWith(false);
 
-    // Clicking [⚙] opens animated quick-settings popover with Open Vex Studio at top
+    // Clicking [⚙] opens animated quick-settings popover with compact Modules/Patterns/Cards stats and Open Vex Studio at bottom
     actionBtns[1].click();
     await fixture.whenStable();
     const popover = fixture.nativeElement.querySelector('.settings-popover.is-open') as HTMLElement | null;
     expect(popover).not.toBeNull();
-    const firstBtn = popover!.querySelector('button') as HTMLButtonElement;
-    expect(firstBtn.classList.contains('studio-launch-btn')).toBe(true);
-    expect(firstBtn.textContent).toContain('Open Vex Studio');
+    const stats = Array.from(popover!.querySelectorAll('.popover-stat')) as HTMLElement[];
+    expect(stats.length).toBe(3);
+    expect(stats.map((s) => s.querySelector('.popover-stat-lbl')?.textContent?.trim())).toEqual([
+      'Modules',
+      'Patterns',
+      'Cards',
+    ]);
+    const popoverBtns = Array.from(popover!.querySelectorAll('button')) as HTMLButtonElement[];
+    const studioBtn = popoverBtns[popoverBtns.length - 1];
+    expect(studioBtn.classList.contains('studio-launch-btn')).toBe(true);
+    expect(studioBtn.textContent).toContain('Open Vex Studio');
 
     // Quick UI Size button inside popover resizes & triggers jelly wiggle
     const sizeBtns = Array.from(popover!.querySelectorAll('.size-control .seg-btn')) as HTMLButtonElement[];
@@ -208,7 +216,7 @@ describe('AppComponent', () => {
     expect(bridgeMock.setUserPrefs).toHaveBeenCalledWith(expect.objectContaining({ uiSize: 560 }));
 
     // Clicking Open Vex Studio closes popover and invokes bridge.openStudio
-    firstBtn.click();
+    studioBtn.click();
     await fixture.whenStable();
     expect(fixture.nativeElement.querySelector('.settings-popover.is-open')).toBeNull();
     expect(bridgeMock.openStudio).toHaveBeenCalledWith('preferences');

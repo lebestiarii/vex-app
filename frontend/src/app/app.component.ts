@@ -187,41 +187,6 @@ const WINDOW_SHRINK_SETTLE_MS = 270;
               (click)="$event.stopPropagation()"
             >
               <div class="popover-section">
-                <button
-                  type="button"
-                  class="studio-launch-btn"
-                  (click)="openStudioFromMenu('preferences')"
-                >
-                  <span class="studio-launch-copy">
-                    <span class="studio-launch-title">Open Vex Studio</span>
-                    <span class="studio-launch-sub">Modules, patterns, create &amp; full settings</span>
-                  </span>
-                  <span class="studio-launch-arrow" aria-hidden="true">↗</span>
-                </button>
-
-                <div class="popover-quick-links">
-                  <button
-                    type="button"
-                    class="settings-item"
-                    (click)="openStudioFromMenu('modules')"
-                  >
-                    <span>Modules &amp; MCP</span>
-                    <span class="settings-count-badge font-mono">{{ installedModulesCount() }}</span>
-                  </button>
-                  <button
-                    type="button"
-                    class="settings-item"
-                    (click)="openStudioFromMenu('patterns')"
-                  >
-                    <span>Pattern Rules</span>
-                    <span class="settings-count-badge font-mono">{{ activePatternRulesCount() }}</span>
-                  </button>
-                </div>
-              </div>
-
-              <div class="settings-divider" role="separator"></div>
-
-              <div class="popover-section">
                 <div class="popover-section-label">HUD Style</div>
                 <div class="segmented-control style-control" role="radiogroup" aria-label="HUD Style">
                   <button
@@ -314,6 +279,37 @@ const WINDOW_SHRINK_SETTLE_MS = 270;
                     </button>
                   }
                 </div>
+              </div>
+
+              <div class="settings-divider" role="separator"></div>
+
+              <div class="popover-section">
+                <div class="popover-stats-strip" aria-label="Index summary">
+                  <div class="popover-stat">
+                    <span class="popover-stat-val font-mono">{{ installedModulesCount() }}</span>
+                    <span class="popover-stat-lbl">Modules</span>
+                  </div>
+                  <div class="popover-stat">
+                    <span class="popover-stat-val font-mono">{{ activePatternRulesCount() }}</span>
+                    <span class="popover-stat-lbl">Patterns</span>
+                  </div>
+                  <div class="popover-stat">
+                    <span class="popover-stat-val font-mono">{{ totalIndexedCount() }}</span>
+                    <span class="popover-stat-lbl">Cards</span>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  class="studio-launch-btn"
+                  (click)="openStudioFromMenu('preferences')"
+                >
+                  <span class="studio-launch-copy">
+                    <span class="studio-launch-title">Open Vex Studio</span>
+                    <span class="studio-launch-sub">Modules, patterns, create &amp; full settings</span>
+                  </span>
+                  <span class="studio-launch-arrow" aria-hidden="true">↗</span>
+                </button>
               </div>
             </div>
 
@@ -892,45 +888,37 @@ const WINDOW_SHRINK_SETTLE_MS = 270;
         flex-shrink: 0;
       }
 
-      .popover-quick-links {
+      .popover-stats-strip {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 6px;
+        padding: 4px 2px 2px;
+      }
+
+      .popover-stat {
         display: flex;
         flex-direction: column;
-        gap: 2px;
-      }
-
-      .settings-item {
-        width: 100%;
-        min-block-size: 28px;
-        padding: 4px 8px;
-        border: 0;
-        border-radius: 7px;
-        background: transparent;
-        color: var(--text-primary);
-        font-size: 12.5px;
-        font-weight: 500;
-        display: flex;
         align-items: center;
-        justify-content: space-between;
-        gap: 10px;
-        cursor: pointer;
-        text-align: start;
-        transition: background-color 120ms ease;
-      }
-
-      .settings-item:hover {
-        background: var(--surface-hover);
-      }
-
-      .settings-count-badge {
-        min-width: 22px;
-        padding: 1px 7px;
-        border-radius: 999px;
-        border: 1px solid var(--border-nested);
+        gap: 1px;
+        padding: 5px 4px;
+        border-radius: 8px;
         background: var(--bg-subtle);
-        color: var(--text-secondary);
-        font-size: 11px;
+        border: 1px solid var(--border-nested);
+      }
+
+      .popover-stat-val {
+        font-size: 13px;
+        font-weight: 700;
+        color: var(--text-primary);
+        line-height: 1.2;
+      }
+
+      .popover-stat-lbl {
+        font-size: 10px;
         font-weight: 600;
-        text-align: center;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--text-muted);
       }
 
       .settings-divider {
