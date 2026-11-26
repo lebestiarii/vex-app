@@ -9,8 +9,12 @@
 
 ```mermaid
 flowchart TD
-    User["User (Hotkey Ctrl+Shift+B / System Tray)"] --> UI["Vex Full-Width Stacked Card UI\n(Angular 22 Standalone + Signals + Zoneless\n9 Pure Layouts + Pinned/Recent + Light/Dark)"]
-    UI -->|"/wails/runtime.js\nVexBridgeService"| RPC["Wails v3 AppService\n(app_service.go + window_anchor.go)"]
+    User["User (Hotkey Ctrl+Shift+B / System Tray)"] --> HUD["Search HUD Window (/)\nFrameless Transparent · Classic & Floating Deck\nPosition-Aware Anchoring · Full Keyboard A11y"]
+    User --> Studio["Native Vex Studio Window (/?window=studio)\nModules & MCP · Pattern Rules · Create/Author · Preferences"]
+    HUD -->|"/wails/runtime.js\nVexBridgeService"| RPC["Wails v3 AppService\n(app_service.go + window_anchor.go)"]
+    Studio -->|"/wails/runtime.js\nVexBridgeService"| RPC
+    RPC -.->|"app.Event.Emit\nLive Prefs / Catalog / Anchor Sync"| HUD
+    RPC -.->|"app.Event.Emit\nLive Section / Prefs Sync"| Studio
 
     subgraph Core["Go Backend Core (Acyclic Packages)"]
         RPC --> Search["Search & Pattern Engine\n(internal/search)\nParser + Converter + PatternEngine"]
@@ -52,11 +56,13 @@ flowchart TD
 - Packaged starter packs (`air-carriers`, `ocean-carriers`, `containers`, `logistics-dictionary`, `reference-patterns` — flat-on-disk 9-layout JSON, zero hardcoded sample data in runtime code) are embedded strictly as an optional catalog (`ListStarterModules`, `InstallStarterModules`).
 - Installing a starter module writes an editable `.json` file into `~/.vex/modules/<id>.json`. Deleting it removes the file permanently and hot-reloads the SQLite index and `PatternEngine` via `Watcher.SetModulesWatcher`.
 
-### C. Full-Width Stacked Nested Card System — 9 Pure Generic Layouts (`frontend/src/app/`)
-- Responsive `420px–520px` (default `460px`, `max-height: 680px`) internal-scrolling desktop widget supporting Light (`[data-theme="light"]`) and Dark (`[data-theme="dark"]`) modes.
-- **No vertical accordion tree lines**: Every nested child spans **100% of its parent's inner width** stacked with `gap: 8px`, communicating depth (L0 → L1 → L2) strictly via alternating inset surfaces and `1px` borders.
+### C. Two-Window Angular 22 System — Search HUD + Native Vex Studio (`frontend/src/app/`)
+- **Search HUD Window (`/`)**: Frameless transparent accessory window supporting `460 / 480 / 560 / 620` width presets (default `480`), Light/Dark/System themes, streamlined `[🔍 Search [✕]] [☕] [⚙]` header, position-aware anchoring (`data-anchor="top"|"bottom"`, `bottomCascadeDirection: "up"|"down"`), and two persisted presentation styles (`hudStyle`):
+  - **Classic (`"classic"`):** Unified boxed Rolodex (`max-height: 680px` internal scroll) with compact bottom status bar.
+  - **Floating Deck (`"floating-deck"`):** Standalone floating search bar with zero enclosing box/footer, peeking empty-state notification stack (`scale(1 / 0.96 / 0.92)`) that fans out on hover/scroll/keyboard (`gap: 8px`), Stay Awake `~2s` auto-tuck on empty query, `[data-motion="off"]` / `prefers-reduced-motion` unstacking, detached search result cards, high-contrast floating scope pills, and shadow-bleed-safe inner padding + negative margins.
+- **Native "Vex Studio" Window (`/?window=studio`)**: Single-instance native OS window (`920×680`, min `720×540`, real OS title bar, taskbar/`Alt+Tab`/`Cmd+Tab` visible, stays open on blur, front-and-center on active monitor via `ComputeStudioCenteredPlacement`) hosting `ModulesPanelComponent`, `PatternsPanelComponent`, `StudioCreatePanelComponent`, and `StudioPreferencesPanelComponent`, syncing live with the Search HUD via Wails v3 `app.Event.Emit`.
+- **No vertical accordion tree lines & Full Keyboard Accessibility**: Every nested child spans **100% width** (`gap: 8px`, L0 → L1 → L2 alternating inset surfaces) and always unfolds top-to-bottom regardless of anchor/cascade direction. Zero positive `tabindex`, zero nested interactive controls (pinnable L0 `link` cards use sibling `<button>` controls), `aria-expanded`/`aria-controls` on card headers, `Space` expand/collapse retaining focus, `aria-live="polite"` result announcements, and circular `Tab`/`Shift+Tab` HUD traversal alongside `ArrowDown`/`ArrowUp`/`Enter`/`Escape`/`Ctrl+Shift+P`.
 - **Zero empty accordions**: `RolodexCardShellComponent` omits the expand chevron whenever a card has neither renderable leaf content nor children. Active Level 0 pins always render the `--chip-blue-bg` / `--chip-blue-border` highlight (including on `link` cards), and any header chip with a valid IANA timezone renders a live 24h monospace clock across all 9 layouts.
-- **Pinned + Recent Empty State & Keyboard Flow (`AppComponent`)**: When search is empty, displays **Pinned** (max 3) and **Recent** (last 6 from `ListRecentCards`) plus subtle total indexed card count (`ListCollections`). Expanding, opening, or copying any card calls `RecordCardUsed(id)`. Full launcher keyboard flow supports `ArrowDown`/`ArrowUp` selection, `Enter` primary action (open `link`, copy `convert`, or toggle expand), and two-stage `Escape` (clear query → hide window).
 - Every layout extends `BaseCardTemplate<T>` and is registered strictly in `CardTemplateRegistry` (zero legacy aliases; see **[docs/TEMPLATE_BLUEPRINTS.md](TEMPLATE_BLUEPRINTS.md)**):
   1. **`group`** (`GroupCardComponent`): Strictly header-only container; renders only stacked `children[]`.
   2. **`link`** (`LinkCardComponent`): Single-Button clickable card rendered by shell with top-right `↗` and no chevron.
@@ -85,4 +91,4 @@ flowchart TD
 ### F. Local Observability, Autostart & Viewport Anchoring
 - `internal/logging`: Rotating `slog` JSONL logs (`~/.vex/logs/vex.jsonl`, `0o600`, never writes to `stdout`) + Prometheus `/metrics`.
 - `internal/updater`: No-login `manifest.json` checker (HTTP/HTTPS or local/shared path) with SHA-256 verification.
-- `window_anchor.go`: Pure-Go work-area placement clamping and upward-flip detection (`AnchorDown` / `AnchorUp`).
+- `window_anchor.go`: Pure-Go work-area placement clamping, top/bottom HUD anchor detection (`HUDAnchorMode`: `"top"|"bottom"|"center"`), active-monitor centered Studio bounds (`ComputeStudioCenteredPlacement`), and bottom-anchored resize pinning (`ComputeBottomAnchoredResizeY`).

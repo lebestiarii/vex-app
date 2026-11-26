@@ -2,13 +2,10 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  effect,
-  ElementRef,
   inject,
-  input,
+  OnInit,
   output,
   signal,
-  viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ALL_CARD_LAYOUTS, CardNode, PatternRule } from '../models/card-node.model';
@@ -17,31 +14,24 @@ import { VexBridgeService } from '../services/vex-bridge.service';
 import { RolodexCardShellComponent } from './rolodex-card-shell.component';
 
 @Component({
-  selector: 'app-patterns-dialog',
+  selector: 'app-patterns-panel',
   standalone: true,
   imports: [FormsModule, RolodexCardShellComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <dialog
-      #dialogEl
-      class="vex-dialog"
-      aria-labelledby="patterns-dialog-title"
-      (cancel)="onNativeClose()"
-    >
-      <div class="dialog-inner">
-        <header class="dialog-header">
-          <div class="header-copy">
-            <h2 #dialogTitle id="patterns-dialog-title" class="dialog-title" tabindex="-1">
-              Configurable Pattern Matching
-            </h2>
-            <p class="dialog-sub">
-              Test tracking numbers and IDs live, toggle active decoders, or edit rule JSON (~/.vex/patterns/).
-            </p>
-          </div>
-          <button type="button" class="close-btn" (click)="closeDialog()">Close</button>
-        </header>
+    <div class="studio-panel" aria-labelledby="patterns-panel-title">
+      <header class="panel-header">
+        <div class="header-copy">
+          <h2 id="patterns-panel-title" class="panel-title">
+            Pattern Rules
+          </h2>
+          <p class="panel-sub">
+            Test tracking numbers and IDs live, toggle active decoders, or edit rule JSON (~/.vex/patterns/).
+          </p>
+        </div>
+      </header>
 
-        <div class="dialog-body">
+      <div class="panel-body">
           <!-- Live Test Bar at top of modal -->
           <section class="section-block live-test-card" aria-label="Live Pattern Tester">
             <label for="pattern-test-input" class="section-heading">Live Test</label>
@@ -215,75 +205,46 @@ import { RolodexCardShellComponent } from './rolodex-card-shell.component';
           </section>
         </div>
       </div>
-    </dialog>
   `,
   styles: [
     `
-      .vex-dialog {
-        width: min(680px, calc(100vw - 24px));
-        max-height: calc(100vh - 32px);
-        padding: 0;
-        border: 1px solid var(--border-l0);
-        border-radius: 14px;
-        background: var(--bg-shell);
-        color: var(--text-primary);
-        box-shadow: var(--shadow-shell);
+      :host {
+        display: block;
+        width: 100%;
       }
-      .vex-dialog::backdrop {
-        background: rgba(9, 9, 11, 0.48);
-      }
-      .dialog-inner {
+      .studio-panel {
         display: flex;
         flex-direction: column;
-        max-height: calc(100vh - 36px);
+        gap: 16px;
+        color: var(--text-primary);
       }
-      .dialog-header {
+      .panel-header {
         display: flex;
         align-items: flex-start;
         justify-content: space-between;
         gap: 12px;
-        padding: 15px 16px 12px;
+        padding-bottom: 12px;
         border-bottom: 1px solid var(--border-divider);
       }
       .header-copy {
         min-width: 0;
         flex: 1;
       }
-      .dialog-title {
+      .panel-title {
         margin: 0;
-        font-size: 16px;
+        font-size: 18px;
         font-weight: 700;
       }
-      .dialog-title:focus {
-        outline: none;
-      }
-      .dialog-sub {
+      .panel-sub {
         margin: 4px 0 0;
-        font-size: 12px;
+        font-size: 12.5px;
         color: var(--text-muted);
         line-height: 1.45;
       }
-      .close-btn {
-        min-block-size: 28px;
-        padding: 4px 11px;
-        border-radius: 8px;
-        border: 1px solid var(--border-nested);
-        background: var(--surface-l0);
-        color: var(--text-secondary);
-        font-size: 12px;
-        font-weight: 600;
-        cursor: pointer;
-        flex-shrink: 0;
-      }
-      .close-btn:hover {
-        background: var(--surface-hover);
-      }
-      .dialog-body {
-        padding: 14px 16px 16px;
-        overflow-y: auto;
+      .panel-body {
         display: flex;
         flex-direction: column;
-        gap: 14px;
+        gap: 16px;
       }
       .section-block {
         display: flex;
@@ -630,9 +591,7 @@ import { RolodexCardShellComponent } from './rolodex-card-shell.component';
     `,
   ],
 })
-export class PatternsDialogComponent {
-  readonly open = input<boolean>(false);
-  readonly closed = output<void>();
+export class PatternsPanelComponent implements OnInit {
   readonly patternsChanged = output<void>();
 
   readonly bridge = inject(VexBridgeService);
@@ -646,9 +605,6 @@ export class PatternsDialogComponent {
   readonly saveError = signal<string>('');
   readonly draftJson = signal<string>('');
   readonly editorOpen = signal<boolean>(false);
-
-  private readonly dialogEl = viewChild<ElementRef<HTMLDialogElement>>('dialogEl');
-  private readonly dialogTitle = viewChild<ElementRef<HTMLElement>>('dialogTitle');
 
   readonly parsedDraft = computed<{ rule: PatternRule | null; errors: string[] }>(() => {
     const raw = this.draftJson().trim();
@@ -730,19 +686,10 @@ export class PatternsDialogComponent {
 
   constructor() {
     this.resetDraft();
-    effect(() => {
-      const isOpen = this.open();
-      const el = this.dialogEl()?.nativeElement;
-      if (!el) return;
-      if (isOpen && !el.open) {
-        el.showModal();
-        // Focus modal heading (tabindex="-1") to avoid heavy blue focus ring on Close
-        this.dialogTitle()?.nativeElement.focus({ preventScroll: true });
-        void this.refresh();
-      } else if (!isOpen && el.open) {
-        el.close();
-      }
-    });
+  }
+
+  ngOnInit(): void {
+    void this.refresh();
   }
 
   async refresh(): Promise<void> {
@@ -913,13 +860,6 @@ export class PatternsDialogComponent {
       this.testError.set(err instanceof Error ? err.message : 'Test failed');
     }
   }
-
-  closeDialog(): void {
-    this.dialogEl()?.nativeElement.close();
-    this.closed.emit();
-  }
-
-  onNativeClose(): void {
-    this.closed.emit();
-  }
 }
+
+export { PatternsPanelComponent as PatternsDialogComponent };

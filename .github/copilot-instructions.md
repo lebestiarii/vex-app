@@ -13,10 +13,10 @@ This file is aligned with `AGENTS.md` and `.agent/rules/vex-workflow.md`. Consul
 - **Sandbox-Safe Tests:** Never bind loopback TCP ports in unit tests; use `http.RoundTripper`, `client.NewInProcessClient`, and `httptest.NewRecorder`.
 
 ## Required Workflow Rhythm
-Follow `.agent/skills/after-action-review/SKILL.md` for every multi-step task:
-1. **Plan First:** Break work into **Phases → Stories (`X.1`, `X.2`, …)** with a **Model, Context & Reasoning Plan** table justifying strong vs. lighter models, confirm `feat/<topic>` branch (or `git worktree`), and **pause** for approval before coding.
-2. **Verify & Sweep:** Run the verification commands below and the 8-point audit in `.agent/skills/doc-drift-sweep/SKILL.md` (covering diagrams, full-repo folder structure, schemas, and skill usefulness).
-3. **AAR & Walkthrough:** Output gate/drift results, changes by story (`file://` links), what went well, what went poorly, skill add/improve/remove recommendations, compact vs. new-chat + next-model guidance, and a **User Verification Walkthrough**.
+Follow `AGENTS.md` and `.agent/rules/vex-workflow.md` (aligned with global `phase-planning-and-aar` and `doc-and-skill-drift-sweep`):
+1. **Plan First:** Run Up-Front RCA (if bug/refactor), decompose into **Phases → Stories (`X.1`, `X.2`, …)** with `XS`–`XL` sizing and model/topology plan, confirm `feat/<topic>` branch (or `git worktree`), and **pause** for approval before coding.
+2. **Verify & Sweep:** Run the verification commands below and audit docs/diagrams/schemas/skills (Diff Sweep mid-feature; Full 7-Point Sweep pre-merge, including Vex-specific checks in `.agent/rules/vex-workflow.md`).
+3. **AAR & Walkthrough:** Deliver AAR-Lite / AAR-Full with clickable `file://` links, handoff guidance, and a **User Verification Walkthrough**.
 4. **Merge Only After Approval:** Once approved by the user, merge worktree → feature branch (if used) → `main` (never `git push` unless asked), and suggest pruning stale worktrees/branches.
 
 ## Verification Commands
@@ -28,9 +28,7 @@ Follow `.agent/skills/after-action-review/SKILL.md` for every multi-step task:
   - `cd frontend; deno task typecheck; deno task test; deno task build; cd ..; go test -race -count=1 ./...; go build -o bin\windows\vex.exe .`
 
 ## Workspace Skills Reference
-- Workflow, Planning & AAR: `.agent/skills/after-action-review/SKILL.md`
 - Git Branching & Worktree Flow: `.agent/skills/git-branch-and-worktree-flow/SKILL.md`
-- Docs, Diagrams & Skill Drift Audit: `.agent/skills/doc-drift-sweep/SKILL.md`
 - Architecture & MCP Hub: `.agent/skills/vex-architecture/SKILL.md`
 - Angular 22 UI & Tokens: `.agent/skills/vex-rolodex-ui/SKILL.md`
 - Offline Vitest Suite: `.agent/skills/vex-frontend-testing/SKILL.md`

@@ -332,12 +332,18 @@ export interface PatternRule {
 
 export type UISizePreset = 460 | 480 | 560 | 620;
 export type ThemePreference = 'light' | 'dark' | 'system';
+export type HUDStyle = 'classic' | 'floating-deck';
+export type BottomCascadeDirection = 'up' | 'down';
+export type HUDAnchorMode = 'top' | 'bottom' | 'center';
+export type StudioSection = 'modules' | 'patterns' | 'create' | 'preferences';
 
 export interface UserPrefs {
   onboardingCompleted: boolean;
   powerUserMode: boolean;
   launchAtLogin?: boolean;
   layoutMode?: string;
+  hudStyle?: HUDStyle;
+  bottomCascadeDirection?: BottomCascadeDirection;
   uiSize?: UISizePreset;
   theme?: ThemePreference;
   animationsEnabled?: boolean;
@@ -345,6 +351,20 @@ export interface UserPrefs {
   selectedGoals?: string[];
   enabledModules?: string[];
   pinnedCategories?: string[];
+}
+
+export interface SearchCardDraft {
+  id?: string;
+  title: string;
+  collection: string;
+  layout: CardLayoutType;
+  icon?: string;
+  subtitle?: string;
+  description?: string;
+  tags?: string[];
+  chips?: GlanceChip[];
+  data: Record<string, unknown>;
+  actions?: CardAction[];
 }
 
 export interface AppInfo {

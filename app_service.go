@@ -25,22 +25,36 @@ import (
 
 // UserPrefs stores human-friendly UI and onboarding preferences in config.json.
 type UserPrefs struct {
-	OnboardingCompleted bool     `json:"onboardingCompleted"`
-	PowerUserMode       bool     `json:"powerUserMode"`
-	LaunchAtLogin       bool     `json:"launchAtLogin,omitempty"`
-	LayoutMode          string   `json:"layoutMode,omitempty"` // "compact" (hero + runner-ups, default) or "split"
-	UISize              int      `json:"uiSize,omitempty"`     // 460 | 480 (default) | 560 | 620
-	Theme               string   `json:"theme,omitempty"`      // "light" | "dark" | "system" (default)
-	AnimationsEnabled   *bool    `json:"animationsEnabled,omitempty"`
-	StayAwake           bool     `json:"stayAwake,omitempty"`
-	SelectedGoals       []string `json:"selectedGoals,omitempty"`
-	EnabledModules      []string `json:"enabledModules,omitempty"`
-	PinnedCategories    []string `json:"pinnedCategories,omitempty"`
+	OnboardingCompleted    bool     `json:"onboardingCompleted"`
+	PowerUserMode          bool     `json:"powerUserMode"`
+	LaunchAtLogin          bool     `json:"launchAtLogin,omitempty"`
+	LayoutMode             string   `json:"layoutMode,omitempty"`             // "compact" (hero + runner-ups, default) or "split"
+	HUDStyle               string   `json:"hudStyle,omitempty"`               // "classic" (default) | "floating-deck"
+	BottomCascadeDirection string   `json:"bottomCascadeDirection,omitempty"` // "up" (default) | "down"
+	UISize                 int      `json:"uiSize,omitempty"`                 // 460 | 480 (default) | 560 | 620
+	Theme                  string   `json:"theme,omitempty"`                  // "light" | "dark" | "system" (default)
+	AnimationsEnabled      *bool    `json:"animationsEnabled,omitempty"`
+	StayAwake              bool     `json:"stayAwake,omitempty"`
+	SelectedGoals          []string `json:"selectedGoals,omitempty"`
+	EnabledModules         []string `json:"enabledModules,omitempty"`
+	PinnedCategories       []string `json:"pinnedCategories,omitempty"`
 }
 
 func boolPtr(v bool) *bool { return &v }
 
 func normalizeUserPrefs(p UserPrefs) UserPrefs {
+	switch strings.ToLower(strings.TrimSpace(p.HUDStyle)) {
+	case "floating-deck":
+		p.HUDStyle = "floating-deck"
+	default:
+		p.HUDStyle = "classic"
+	}
+	switch strings.ToLower(strings.TrimSpace(p.BottomCascadeDirection)) {
+	case "down":
+		p.BottomCascadeDirection = "down"
+	default:
+		p.BottomCascadeDirection = "up"
+	}
 	switch p.UISize {
 	case 460, 480, 560, 620:
 	default:
@@ -58,6 +72,20 @@ func normalizeUserPrefs(p UserPrefs) UserPrefs {
 		p.AnimationsEnabled = boolPtr(true)
 	}
 	return p
+}
+
+// NormalizeStudioSection normalizes a requested Vex Studio section name.
+func NormalizeStudioSection(raw string) string {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "modules":
+		return "modules"
+	case "patterns":
+		return "patterns"
+	case "create", "author":
+		return "create"
+	default:
+		return "preferences"
+	}
 }
 
 // RuntimeConfig is persisted at <baseDir>/config.json.
@@ -218,6 +246,9 @@ func InitBackend(baseDir string, startWatcher bool) (*Backend, error) {
 			updateInventoryGauges(context.Background(), store, logMgr.Metrics, statuses)
 		}
 		reloadPatterns()
+		if b != nil && b.AppService != nil {
+			b.AppService.broadcast("vex:catalog-changed", map[string]string{"source": "watcher"})
+		}
 	}
 
 	skillsDirs := []string{filepath.Join(baseDir, "skills")}
@@ -399,15 +430,21 @@ type AppService struct {
 	onStayAwakeChange     func(enabled bool)
 	onHotkeyChange        func(oldKey, newKey string) error
 	onLaunchAtLoginChange func(enabled bool)
+	onOpenStudio          func(section string)
+	onBroadcastEvent      func(name string, payload any)
 	weatherCache          map[string]weatherCacheEntry
 	anchorDirection       AnchorDirection
+	anchorMode            HUDAnchorMode
 }
 
-// SetAnchorDirection stores the current viewport-aware anchor direction ("down" or "up").
+// SetAnchorDirection stores the current viewport-aware anchor direction ("down" or "up")
+// and synchronizes the canonical HUD anchor mode ("top" or "bottom").
 func (s *AppService) SetAnchorDirection(dir AnchorDirection) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.anchorDirection = NormalizeAnchor(string(dir))
+	norm := NormalizeAnchor(string(dir))
+	s.anchorDirection = norm
+	s.anchorMode = AnchorModeFromDirection(norm)
 }
 
 // GetAnchorDirection returns the current viewport-aware anchor direction ("down" or "up").
@@ -418,6 +455,63 @@ func (s *AppService) GetAnchorDirection() string {
 		return string(AnchorDown)
 	}
 	return string(s.anchorDirection)
+}
+
+// SetAnchorMode stores the active HUD anchor mode ("top" | "bottom" | "center").
+func (s *AppService) SetAnchorMode(mode HUDAnchorMode) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	norm := NormalizeAnchorMode(string(mode))
+	s.anchorMode = norm
+	if norm == AnchorModeBottom {
+		s.anchorDirection = AnchorUp
+	} else {
+		s.anchorDirection = AnchorDown
+	}
+}
+
+// GetAnchorMode returns the active HUD anchor mode ("top" | "bottom" | "center").
+func (s *AppService) GetAnchorMode() string {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if s.anchorMode == "" {
+		return string(AnchorModeTop)
+	}
+	return string(s.anchorMode)
+}
+
+// SetOpenStudioHandler registers the callback that opens or focuses the single-instance Vex Studio window.
+func (s *AppService) SetOpenStudioHandler(fn func(section string)) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.onOpenStudio = fn
+}
+
+// SetEventBroadcaster registers a cross-window event broadcaster (e.g. app.Event.Emit).
+func (s *AppService) SetEventBroadcaster(fn func(name string, payload any)) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.onBroadcastEvent = fn
+}
+
+func (s *AppService) broadcast(name string, payload any) {
+	s.mu.RLock()
+	fn := s.onBroadcastEvent
+	s.mu.RUnlock()
+	if fn != nil {
+		fn(name, payload)
+	}
+}
+
+// OpenStudio opens (front and center) or focuses the native Vex Studio window at the requested section.
+func (s *AppService) OpenStudio(section string) {
+	norm := NormalizeStudioSection(section)
+	s.mu.RLock()
+	fn := s.onOpenStudio
+	s.mu.RUnlock()
+	if fn != nil {
+		fn(norm)
+	}
 }
 
 // SetHideHandler registers the Wails window hide callback.
@@ -488,6 +582,7 @@ func (s *AppService) SetLaunchAtLogin(enabled bool) (bool, error) {
 	if cb != nil {
 		cb(enabled)
 	}
+	s.broadcast("vex:prefs-changed", s.GetUserPrefs())
 	return enabled, nil
 }
 
@@ -604,6 +699,7 @@ func (s *AppService) UpsertCard(card models.SearchCard) (*models.SearchCard, err
 	if err := s.backend.Store.UpsertCard(context.Background(), card, savedPath); err != nil {
 		return nil, err
 	}
+	s.broadcast("vex:catalog-changed", map[string]string{"source": "card"})
 	return &card, nil
 }
 
@@ -631,6 +727,7 @@ func (s *AppService) ImportWithRule(rawContent string, rule models.ETLMappingRul
 	if err := s.backend.Store.ReplaceCollection(context.Background(), loadedCol, loadedCards, savedPath); err != nil {
 		return nil, err
 	}
+	s.broadcast("vex:catalog-changed", map[string]string{"source": "import"})
 	return &ImportResult{
 		Collection:    loadedCol,
 		ImportedCount: len(cards),
@@ -646,6 +743,7 @@ func (s *AppService) SetUserPrefs(prefs UserPrefs) error {
 	normalized := normalizeUserPrefs(prefs)
 	s.backend.mu.Lock()
 	prevStayAwake := s.backend.cfg.Prefs.StayAwake
+	prevUISize := s.backend.cfg.Prefs.UISize
 	s.backend.cfg.Prefs = normalized
 	snapshot := s.backend.cfg
 	s.backend.mu.Unlock()
@@ -656,6 +754,14 @@ func (s *AppService) SetUserPrefs(prefs UserPrefs) error {
 	if err := saveRuntimeConfig(s.backend.ConfigPath, snapshot); err != nil {
 		return err
 	}
+	if prevUISize != normalized.UISize {
+		s.mu.RLock()
+		resizeFn := s.onResize
+		s.mu.RUnlock()
+		if resizeFn != nil {
+			resizeFn(normalized.UISize+40, 0)
+		}
+	}
 	if prevStayAwake != normalized.StayAwake {
 		s.mu.RLock()
 		fn := s.onStayAwakeChange
@@ -663,7 +769,9 @@ func (s *AppService) SetUserPrefs(prefs UserPrefs) error {
 		if fn != nil {
 			fn(normalized.StayAwake)
 		}
+		s.broadcast("vex:stay-awake-changed", normalized.StayAwake)
 	}
+	s.broadcast("vex:prefs-changed", normalized)
 	return nil
 }
 
@@ -689,6 +797,8 @@ func (s *AppService) SetStayAwake(enabled bool) error {
 	if fn != nil {
 		fn(enabled)
 	}
+	s.broadcast("vex:stay-awake-changed", enabled)
+	s.broadcast("vex:prefs-changed", s.GetUserPrefs())
 	return nil
 }
 
@@ -719,6 +829,7 @@ func (s *AppService) SetEnabledModules(moduleIDs []string) ([]models.ModuleStatu
 	if err := saveRuntimeConfig(s.backend.ConfigPath, snapshot); err != nil {
 		return statuses, err
 	}
+	s.broadcast("vex:catalog-changed", map[string]string{"source": "modules"})
 	return statuses, nil
 }
 
@@ -1021,6 +1132,7 @@ func (s *AppService) UpsertPatternRule(rule models.PatternRule) ([]models.Patter
 	}
 	prefs := s.GetUserPrefs()
 	s.backend.Search.SetPatternRules(indexer.LoadActivePatternRules(s.backend.PatternsDir, s.backend.ModulesDir, prefs.EnabledModules))
+	s.broadcast("vex:catalog-changed", map[string]string{"source": "patterns"})
 	return s.backend.Search.PatternRules(), nil
 }
 
@@ -1031,6 +1143,7 @@ func (s *AppService) DeletePatternRule(ruleID string) ([]models.PatternRule, err
 	}
 	prefs := s.GetUserPrefs()
 	s.backend.Search.SetPatternRules(indexer.LoadActivePatternRules(s.backend.PatternsDir, s.backend.ModulesDir, prefs.EnabledModules))
+	s.broadcast("vex:catalog-changed", map[string]string{"source": "patterns"})
 	return s.backend.Search.PatternRules(), nil
 }
 

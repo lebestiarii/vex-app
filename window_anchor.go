@@ -16,6 +16,111 @@ const (
 	AnchorUp   AnchorDirection = "up"
 )
 
+// HUDAnchorMode represents the active HUD anchor orientation communicated to Angular.
+type HUDAnchorMode string
+
+const (
+	AnchorModeTop    HUDAnchorMode = "top"
+	AnchorModeBottom HUDAnchorMode = "bottom"
+	AnchorModeCenter HUDAnchorMode = "center"
+)
+
+// NormalizeAnchorMode normalizes legacy ("down"/"up") and canonical ("top"/"bottom"/"center") anchor modes.
+func NormalizeAnchorMode(raw string) HUDAnchorMode {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "bottom", "up":
+		return AnchorModeBottom
+	case "center":
+		return AnchorModeCenter
+	default:
+		return AnchorModeTop
+	}
+}
+
+// AnchorModeFromDirection maps a placement AnchorDirection to a HUDAnchorMode.
+func AnchorModeFromDirection(dir AnchorDirection) HUDAnchorMode {
+	if NormalizeAnchor(string(dir)) == AnchorUp {
+		return AnchorModeBottom
+	}
+	return AnchorModeTop
+}
+
+// ComputeStudioCenteredPlacement calculates front-and-center bounds for the native Vex Studio
+// window on the active monitor's usable work area, clamping cleanly on smaller displays.
+func ComputeStudioCenteredPlacement(workArea WorkAreaRect, winW, winH, margin int) WindowPlacement {
+	scale := workArea.ScaleFactor
+	if scale <= 0 {
+		scale = 1
+	}
+	if margin < 0 {
+		margin = defaultWindowMargin
+	}
+
+	effectiveW := winW
+	if workArea.Width > 0 && effectiveW > workArea.Width-margin*2 {
+		if workArea.Width > margin*2 {
+			effectiveW = workArea.Width - margin*2
+		} else {
+			effectiveW = workArea.Width
+		}
+	}
+	effectiveH := winH
+	if workArea.Height > 0 && effectiveH > workArea.Height-margin*2 {
+		if workArea.Height > margin*2 {
+			effectiveH = workArea.Height - margin*2
+		} else {
+			effectiveH = workArea.Height
+		}
+	}
+
+	relX := 0
+	if workArea.Width > effectiveW {
+		relX = (workArea.Width - effectiveW) / 2
+	}
+	relY := 0
+	if workArea.Height > effectiveH {
+		relY = (workArea.Height - effectiveH) / 2
+	}
+
+	return WindowPlacement{
+		RelX:        relX,
+		RelY:        relY,
+		AbsX:        workArea.X + relX,
+		AbsY:        workArea.Y + relY,
+		Anchor:      AnchorDown,
+		ScaleFactor: scale,
+	}
+}
+
+// ComputeBottomAnchoredResizeY keeps a bottom-anchored Search HUD pinned to its bottom edge
+// when the window height changes (e.g. Floating Deck fanning or search results expanding).
+func ComputeBottomAnchoredResizeY(workArea WorkAreaRect, curRelY, oldH, newH, margin int) int {
+	if margin < 0 {
+		margin = defaultWindowMargin
+	}
+	bottomEdge := curRelY + oldH
+	if workArea.Height > 0 && bottomEdge > workArea.Height-margin {
+		bottomEdge = workArea.Height - margin
+	}
+	nextY := bottomEdge - newH
+	if nextY < margin {
+		nextY = margin
+	}
+	if workArea.Height > 0 {
+		maxY := workArea.Height - newH - margin
+		if maxY < margin {
+			if workArea.Height > newH {
+				return (workArea.Height - newH) / 2
+			}
+			return 0
+		}
+		if nextY > maxY {
+			nextY = maxY
+		}
+	}
+	return nextY
+}
+
 // SpawnTrigger identifies how the user invoked the launcher window.
 type SpawnTrigger string
 

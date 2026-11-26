@@ -103,3 +103,62 @@ func TestPhysicalToLogicalWorkArea_HiDPI(t *testing.T) {
 		t.Fatalf("unexpected 150%% logical work area: %+v", got150)
 	}
 }
+
+func TestAnchorModeMappingAndNormalization(t *testing.T) {
+	if got := AnchorModeFromDirection(AnchorDown); got != AnchorModeTop {
+		t.Fatalf("expected top for AnchorDown, got %q", got)
+	}
+	if got := AnchorModeFromDirection(AnchorUp); got != AnchorModeBottom {
+		t.Fatalf("expected bottom for AnchorUp, got %q", got)
+	}
+	if got := NormalizeAnchorMode("up"); got != AnchorModeBottom {
+		t.Fatalf("expected bottom for 'up', got %q", got)
+	}
+	if got := NormalizeAnchorMode("center"); got != AnchorModeCenter {
+		t.Fatalf("expected center for 'center', got %q", got)
+	}
+	if got := NormalizeAnchorMode("unknown"); got != AnchorModeTop {
+		t.Fatalf("expected top fallback, got %q", got)
+	}
+}
+
+func TestComputeStudioCenteredPlacement(t *testing.T) {
+	// Primary monitor
+	wa := WorkAreaRect{X: 0, Y: 38, Width: 1512, Height: 944, ScaleFactor: 2.0}
+	p := ComputeStudioCenteredPlacement(wa, 920, 680, 12)
+	if p.RelX != (1512-920)/2 || p.RelY != (944-680)/2 {
+		t.Fatalf("unexpected Studio centered rel coords: (%d,%d)", p.RelX, p.RelY)
+	}
+	if p.AbsX != p.RelX || p.AbsY != 38+p.RelY {
+		t.Fatalf("unexpected Studio centered abs coords: (%d,%d)", p.AbsX, p.AbsY)
+	}
+
+	// Secondary monitor to the left with negative X
+	sec := WorkAreaRect{X: -1920, Y: 0, Width: 1920, Height: 1040, ScaleFactor: 1.0}
+	p2 := ComputeStudioCenteredPlacement(sec, 920, 680, 12)
+	if p2.RelX != 500 || p2.RelY != 180 || p2.AbsX != -1420 || p2.AbsY != 180 {
+		t.Fatalf("unexpected secondary monitor Studio placement: %+v", p2)
+	}
+
+	// Small monitor clamping
+	small := WorkAreaRect{X: 0, Y: 0, Width: 800, Height: 600, ScaleFactor: 1.0}
+	p3 := ComputeStudioCenteredPlacement(small, 920, 680, 12)
+	if p3.RelX < 0 || p3.RelY < 0 {
+		t.Fatalf("expected non-negative clamped Studio coords on small display, got %+v", p3)
+	}
+}
+
+func TestComputeBottomAnchoredResizeY(t *testing.T) {
+	wa := WorkAreaRect{X: 0, Y: 0, Width: 1920, Height: 1040, ScaleFactor: 1.0}
+	// Bottom-anchored at Y=728 with height 300 -> bottomEdge = 1028 (12px above taskbar)
+	// Growing height to 520 should shift Y upward to 1028-520 = 508, keeping bottom edge fixed.
+	nextY := ComputeBottomAnchoredResizeY(wa, 728, 300, 520, 12)
+	if nextY != 508 {
+		t.Fatalf("expected bottom-pinned Y=508 on expand, got %d", nextY)
+	}
+	// Shrinking back to 220 should shift Y downward to 1028-220 = 808.
+	shrunkY := ComputeBottomAnchoredResizeY(wa, 508, 520, 220, 12)
+	if shrunkY != 808 {
+		t.Fatalf("expected bottom-pinned Y=808 on shrink, got %d", shrunkY)
+	}
+}

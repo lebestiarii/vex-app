@@ -69,10 +69,13 @@
     --tile-green-role: #059669;
 
     --focus-ring: #2563eb;
+    --glow-border: rgba(37, 99, 235, 0.52);
+    --glow-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14), 0 6px 20px rgba(37, 99, 235, 0.14);
     --stay-awake-ink: #b45309;
     --shadow-card: 0 1px 2px rgba(17, 24, 39, 0.04);
     --shadow-card-hover: 0 4px 12px rgba(15, 23, 42, 0.08);
     --shadow-shell: 0 12px 32px rgba(15, 23, 42, 0.1);
+    --shadow-floating: 0 8px 24px rgba(15, 23, 42, 0.12), 0 1px 3px rgba(15, 23, 42, 0.06);
 
     /* Scrollbar (never animate scrollbar-color) */
     --scrollbar-thumb: #cbd5e1;
@@ -142,11 +145,14 @@
     --tile-green-val: #6ee7b7;
     --tile-green-role: #34d399;
 
-    --focus-ring: #3b82f6;
-    --stay-awake-ink: #d97706;
+    --focus-ring: #60a5fa;
+    --glow-border: rgba(96, 165, 250, 0.62);
+    --glow-shadow: 0 0 0 3px rgba(96, 165, 250, 0.2), 0 8px 24px rgba(59, 130, 246, 0.24);
+    --stay-awake-ink: #f59e0b;
     --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35);
     --shadow-card-hover: 0 4px 12px rgba(0, 0, 0, 0.44);
     --shadow-shell: 0 16px 36px rgba(0, 0, 0, 0.55);
+    --shadow-floating: 0 10px 28px rgba(0, 0, 0, 0.52), 0 1px 3px rgba(0, 0, 0, 0.35);
 
     --scrollbar-thumb: #3f3f46;
     --scrollbar-track: transparent;
@@ -230,51 +236,29 @@
   animation: vex-shake 0.34s ease-in-out;
 }
 
+@keyframes vex-jelly-resize {
+  0% {
+    transform: scaleX(0.955) scaleY(1.022);
+  }
+  42% {
+    transform: scaleX(1.032) scaleY(0.982);
+  }
+  72% {
+    transform: scaleX(0.991) scaleY(1.006);
+  }
+  100% {
+    transform: scaleX(1) scaleY(1);
+  }
+}
+
+.is-jelly-resize {
+  animation: vex-jelly-resize 360ms cubic-bezier(0.22, 1.35, 0.36, 1);
+}
+
 /* Scroll-safe hover guard: suppress L0 card micro-lift while wheel/scrolling */
 .rolodex-list.is-scrolling .rolodex-card[data-depth='0']:hover {
   transform: none !important;
   box-shadow: var(--shadow-card) !important;
-}
-
-dialog.vex-dialog {
-  opacity: 0;
-  transform: scaleX(0.78) scaleY(0.86);
-  transform-origin: top center;
-  transition:
-    opacity 260ms ease,
-    transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
-    overlay 280ms allow-discrete,
-    display 280ms allow-discrete;
-}
-
-dialog.vex-dialog[open] {
-  opacity: 1;
-  transform: scaleX(1) scaleY(1);
-}
-
-@starting-style {
-  dialog.vex-dialog[open] {
-    opacity: 0;
-    transform: scaleX(0.78) scaleY(0.86);
-  }
-}
-
-dialog.vex-dialog::backdrop {
-  opacity: 0;
-  transition:
-    opacity 260ms ease,
-    overlay 260ms allow-discrete,
-    display 260ms allow-discrete;
-}
-
-dialog.vex-dialog[open]::backdrop {
-  opacity: 1;
-}
-
-@starting-style {
-  dialog.vex-dialog[open]::backdrop {
-    opacity: 0;
-  }
 }
 
 [data-motion='off'] *,
@@ -286,8 +270,54 @@ dialog.vex-dialog[open]::backdrop {
   scroll-behavior: auto !important;
 }
 
+@keyframes vex-nested-pop {
+  0% {
+    transform: scale(0.972);
+  }
+  45% {
+    transform: scale(1.018);
+  }
+  78% {
+    transform: scale(0.996);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.is-nested-pop {
+  animation: vex-nested-pop 240ms cubic-bezier(0.22, 1.38, 0.36, 1);
+}
+
+/* Crisp local tactile pop on clickable buttons, pins, tiles & link pills inside cards (never squishes parent L0) */
+.rolodex-card :is(button, a):not(.title-trigger):not(.link-card-trigger):not(.single-link-card) {
+  transition:
+    transform 170ms cubic-bezier(0.22, 1.42, 0.36, 1),
+    background-color 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease,
+    box-shadow 140ms ease;
+}
+
+.rolodex-card :is(button, a):not(.title-trigger):not(.link-card-trigger):not(.single-link-card):not(:disabled):hover {
+  transform: translateY(-1px) scale(1.025);
+}
+
+.rolodex-card :is(button, a):not(.title-trigger):not(.link-card-trigger):not(.single-link-card):not(:disabled):active {
+  transform: scale(0.93);
+  transition-duration: 70ms;
+  transition-timing-function: ease-out;
+}
+
+[data-motion='off'] .rolodex-card :is(button, a):hover,
+[data-motion='off'] .rolodex-card :is(button, a):active {
+  transform: none !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .pin-shake {
+  .pin-shake,
+  .is-jelly-resize,
+  .is-nested-pop {
     animation: none !important;
   }
 

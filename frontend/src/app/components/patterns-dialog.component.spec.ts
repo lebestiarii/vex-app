@@ -79,7 +79,7 @@ describe('PatternsDialogComponent', () => {
     await fixture.componentInstance.refresh();
     await fixture.whenStable();
 
-    const firstSection = fixture.nativeElement.querySelector('.dialog-body > section') as HTMLElement;
+    const firstSection = fixture.nativeElement.querySelector('.panel-body > section') as HTMLElement;
     expect(firstSection.classList.contains('live-test-card')).toBe(true);
 
     const input = firstSection.querySelector('#pattern-test-input') as HTMLInputElement;
@@ -189,25 +189,17 @@ describe('PatternsDialogComponent', () => {
     expect(changedSpy).toHaveBeenCalledTimes(1);
   });
 
-  it('focuses modal title (tabindex="-1") on open rather than the Close button', async () => {
+  it('renders cleanly as a Vex Studio panel with zero in-HUD dialog wrappers', async () => {
     TestBed.configureTestingModule({
       imports: [PatternsDialogComponent],
       providers: [{ provide: VexBridgeService, useValue: bridgeMock }],
     });
     const fixture = TestBed.createComponent(PatternsDialogComponent);
-    const dialogEl = fixture.nativeElement.querySelector('dialog') as HTMLDialogElement;
-    dialogEl.showModal = vi.fn(() => {
-      dialogEl.setAttribute('open', '');
-    });
-
-    const titleEl = fixture.nativeElement.querySelector('#patterns-dialog-title') as HTMLElement;
-    expect(titleEl.getAttribute('tabindex')).toBe('-1');
-    const focusSpy = vi.spyOn(titleEl, 'focus');
-
-    fixture.componentRef.setInput('open', true);
+    await fixture.componentInstance.refresh();
     await fixture.whenStable();
 
-    expect(dialogEl.showModal).toHaveBeenCalled();
-    expect(focusSpy).toHaveBeenCalledWith({ preventScroll: true });
+    expect(fixture.nativeElement.querySelector('dialog')).toBeNull();
+    const titleEl = fixture.nativeElement.querySelector('#patterns-panel-title') as HTMLElement | null;
+    expect(titleEl?.textContent?.trim()).toBe('Pattern Rules');
   });
 });

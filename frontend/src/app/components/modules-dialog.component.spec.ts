@@ -171,27 +171,18 @@ describe('ModulesDialogComponent', () => {
     expect(bridgeMock.installStarterModules).toHaveBeenCalledWith(['containers']);
   });
 
-  it('focuses modal title (tabindex="-1") on open rather than the Close button', async () => {
+  it('renders cleanly as a Vex Studio panel with zero in-HUD dialog wrappers', async () => {
     TestBed.configureTestingModule({
       imports: [ModulesDialogComponent],
       providers: [{ provide: VexBridgeService, useValue: bridgeMock }],
     });
     const fixture = TestBed.createComponent(ModulesDialogComponent);
-    const dialogEl = fixture.nativeElement.querySelector('dialog') as HTMLDialogElement;
-    // Stub showModal for happy-dom compatibility
-    dialogEl.showModal = vi.fn(() => {
-      dialogEl.setAttribute('open', '');
-    });
-
-    const titleEl = fixture.nativeElement.querySelector('#modules-dialog-title') as HTMLElement;
-    expect(titleEl.getAttribute('tabindex')).toBe('-1');
-    const focusSpy = vi.spyOn(titleEl, 'focus');
-
-    fixture.componentRef.setInput('open', true);
+    await fixture.componentInstance.refresh();
     await fixture.whenStable();
 
-    expect(dialogEl.showModal).toHaveBeenCalled();
-    expect(focusSpy).toHaveBeenCalledWith({ preventScroll: true });
+    expect(fixture.nativeElement.querySelector('dialog')).toBeNull();
+    const titleEl = fixture.nativeElement.querySelector('#modules-panel-title') as HTMLElement | null;
+    expect(titleEl?.textContent?.trim()).toBe('Modules & MCP');
   });
 
   it('displays live MCP Listening/Off status pill and copies valid MCP Client JSON', async () => {

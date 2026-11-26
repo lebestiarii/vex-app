@@ -388,3 +388,98 @@ func TestUserPrefsAndStayAwakePersistence(t *testing.T) {
 		t.Fatalf("unexpected reloaded UserPrefs: %+v", reloaded)
 	}
 }
+
+func TestUserPrefsHUDStyleCascadeStudioAndBroadcast(t *testing.T) {
+	baseDir := t.TempDir()
+	backend, err := InitBackend(baseDir, false)
+	if err != nil {
+		t.Fatalf("InitBackend: %v", err)
+	}
+	t.Cleanup(func() { backend.Close() })
+
+	svc := backend.AppService
+
+	// Defaults for HUDStyle and BottomCascadeDirection
+	def := svc.GetUserPrefs()
+	if def.HUDStyle != "classic" || def.BottomCascadeDirection != "up" {
+		t.Fatalf("unexpected default HUDStyle/BottomCascadeDirection: %+v", def)
+	}
+	if got := svc.GetAnchorMode(); got != "top" {
+		t.Fatalf("expected default anchorMode 'top', got %q", got)
+	}
+	svc.SetAnchorMode(AnchorModeBottom)
+	if got := svc.GetAnchorMode(); got != "bottom" || svc.GetAnchorDirection() != "up" {
+		t.Fatalf("expected bottom/up anchor sync, got mode=%q dir=%q", got, svc.GetAnchorDirection())
+	}
+
+	// Single-instance OpenStudio section routing & normalization
+	var openedSections []string
+	svc.SetOpenStudioHandler(func(section string) {
+		openedSections = append(openedSections, section)
+	})
+	svc.OpenStudio("modules")
+	svc.OpenStudio("PATTERNS")
+	svc.OpenStudio("author")
+	svc.OpenStudio("unknown")
+	wantSections := []string{"modules", "patterns", "create", "preferences"}
+	if len(openedSections) != len(wantSections) {
+		t.Fatalf("expected %d OpenStudio calls, got %v", len(wantSections), openedSections)
+	}
+	for i, w := range wantSections {
+		if openedSections[i] != w {
+			t.Fatalf("OpenStudio[%d]: want %q, got %q", i, w, openedSections[i])
+		}
+	}
+
+	// Event broadcaster captures live sync events and uiSize triggers immediate HUD resize
+	var events []string
+	var resizedWidths []int
+	svc.SetEventBroadcaster(func(name string, _ any) {
+		events = append(events, name)
+	})
+	svc.SetResizeHandler(func(width, _ int) {
+		resizedWidths = append(resizedWidths, width)
+	})
+
+	animOff := false
+	err = svc.SetUserPrefs(UserPrefs{
+		HUDStyle:               "floating-deck",
+		BottomCascadeDirection: "down",
+		UISize:                 620,
+		Theme:                  "light",
+		AnimationsEnabled:      &animOff,
+		StayAwake:              true,
+	})
+	if err != nil {
+		t.Fatalf("SetUserPrefs: %v", err)
+	}
+	if len(resizedWidths) != 1 || resizedWidths[0] != 660 {
+		t.Fatalf("expected immediate HUD resize to 660 (620+40), got %v", resizedWidths)
+	}
+
+	hasPrefsEvt, hasAwakeEvt := false, false
+	for _, ev := range events {
+		if ev == "vex:prefs-changed" {
+			hasPrefsEvt = true
+		}
+		if ev == "vex:stay-awake-changed" {
+			hasAwakeEvt = true
+		}
+	}
+	if !hasPrefsEvt || !hasAwakeEvt {
+		t.Fatalf("expected vex:prefs-changed and vex:stay-awake-changed broadcasts, got %v", events)
+	}
+
+	// Re-open backend to verify persistence of hudStyle & bottomCascadeDirection
+	backend.Close()
+	backend2, err := InitBackend(baseDir, false)
+	if err != nil {
+		t.Fatalf("reopen InitBackend: %v", err)
+	}
+	t.Cleanup(func() { backend2.Close() })
+
+	got := backend2.AppService.GetUserPrefs()
+	if got.HUDStyle != "floating-deck" || got.BottomCascadeDirection != "down" || got.UISize != 620 || got.Theme != "light" || !got.StayAwake {
+		t.Fatalf("unexpected persisted prefs: %+v", got)
+	}
+}

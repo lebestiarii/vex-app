@@ -1,5 +1,13 @@
 import { DestroyRef, inject, Injectable, signal } from '@angular/core';
-import { CardNode, ThemePreference, UISizePreset, UserPrefs } from '../models/card-node.model';
+import {
+  BottomCascadeDirection,
+  CardNode,
+  HUDAnchorMode,
+  HUDStyle,
+  ThemePreference,
+  UISizePreset,
+  UserPrefs,
+} from '../models/card-node.model';
 
 export interface ToastMessage {
   id: number;
@@ -14,6 +22,8 @@ const PIN_NODES_STORAGE_KEY = 'vex.rolodex.pinnedNodes.v1';
 const THEME_STORAGE_KEY = 'vex.rolodex.theme.v1';
 const UI_SIZE_STORAGE_KEY = 'vex.rolodex.uiSize.v1';
 const MOTION_STORAGE_KEY = 'vex.rolodex.animations.v1';
+const HUD_STYLE_STORAGE_KEY = 'vex.rolodex.hudStyle.v1';
+const BOTTOM_CASCADE_STORAGE_KEY = 'vex.rolodex.bottomCascade.v1';
 export const MAX_PINS = 3;
 export const UI_SIZE_PRESETS: readonly UISizePreset[] = [460, 480, 560, 620] as const;
 
@@ -29,6 +39,9 @@ export class RolodexStateService {
   readonly theme = signal<ThemeMode>(this.resolveTheme(this.themePreference()));
   readonly animationsEnabled = signal<boolean>(this.loadInitialAnimations());
   readonly uiSize = signal<UISizePreset>(this.loadInitialUISize());
+  readonly hudStyle = signal<HUDStyle>(this.loadInitialHUDStyle());
+  readonly bottomCascadeDirection = signal<BottomCascadeDirection>(this.loadInitialBottomCascade());
+  readonly anchorMode = signal<HUDAnchorMode>('top');
   readonly stayAwake = signal<boolean>(false);
 
   private readonly destroyRef = inject(DestroyRef);
@@ -66,6 +79,12 @@ export class RolodexStateService {
   }
 
   hydrateFromPrefs(prefs: UserPrefs): void {
+    if (prefs.hudStyle === 'classic' || prefs.hudStyle === 'floating-deck') {
+      this.setHUDStyle(prefs.hudStyle);
+    }
+    if (prefs.bottomCascadeDirection === 'up' || prefs.bottomCascadeDirection === 'down') {
+      this.setBottomCascadeDirection(prefs.bottomCascadeDirection);
+    }
     if (prefs.uiSize && UI_SIZE_PRESETS.includes(prefs.uiSize)) {
       this.setUISize(prefs.uiSize);
     }
@@ -77,6 +96,37 @@ export class RolodexStateService {
     }
     if (typeof prefs.stayAwake === 'boolean') {
       this.stayAwake.set(prefs.stayAwake);
+    }
+  }
+
+  setHUDStyle(style: HUDStyle): void {
+    const valid: HUDStyle = style === 'floating-deck' ? 'floating-deck' : 'classic';
+    this.hudStyle.set(valid);
+    try {
+      localStorage.setItem(HUD_STYLE_STORAGE_KEY, valid);
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  setBottomCascadeDirection(dir: BottomCascadeDirection): void {
+    const valid: BottomCascadeDirection = dir === 'down' ? 'down' : 'up';
+    this.bottomCascadeDirection.set(valid);
+    try {
+      localStorage.setItem(BOTTOM_CASCADE_STORAGE_KEY, valid);
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  setAnchorMode(mode: string): void {
+    const clean = (mode ?? '').toLowerCase().trim();
+    if (clean === 'bottom' || clean === 'up') {
+      this.anchorMode.set('bottom');
+    } else if (clean === 'center') {
+      this.anchorMode.set('center');
+    } else {
+      this.anchorMode.set('top');
     }
   }
 
@@ -332,6 +382,34 @@ export class RolodexStateService {
       }
     }
     return 480;
+  }
+
+  private loadInitialHUDStyle(): HUDStyle {
+    if (typeof localStorage !== 'undefined') {
+      try {
+        const saved = localStorage.getItem(HUD_STYLE_STORAGE_KEY);
+        if (saved === 'classic' || saved === 'floating-deck') {
+          return saved;
+        }
+      } catch {
+        // ignore
+      }
+    }
+    return 'classic';
+  }
+
+  private loadInitialBottomCascade(): BottomCascadeDirection {
+    if (typeof localStorage !== 'undefined') {
+      try {
+        const saved = localStorage.getItem(BOTTOM_CASCADE_STORAGE_KEY);
+        if (saved === 'up' || saved === 'down') {
+          return saved;
+        }
+      } catch {
+        // ignore
+      }
+    }
+    return 'up';
   }
 
   private triggerPinShake(id: string): void {

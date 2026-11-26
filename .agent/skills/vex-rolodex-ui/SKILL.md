@@ -1,52 +1,97 @@
 ---
 name: vex-rolodex-ui
-description: Authoritative UI design system, 9-layout component contract, and Angular 22 (Zoneless + Signals) guide for the Vex Full-Width Stacked Nested Card System (Light/Dark Mode).
+description: Authoritative UI design system, two-window (Search HUD + Native Vex Studio) contract, 9-layout component rules, position-aware anchoring, keyboard accessibility, and Angular 22 (Zoneless + Signals) guide for Vex (Light/Dark Mode).
 ---
 
-# Vex — Full-Width Stacked Nested Card UI System (9 Generic Layouts)
+# Vex — Two-Window HUD & Vex Studio UI System (Angular 22 + Light/Dark Mode)
 
-Use this skill whenever modifying Angular components, templates, dialogs, or styles in `frontend/`.
+Use this skill whenever building, styling, or modifying Angular components, windows, cards, or keyboard/accessibility flows in `frontend/`.
 
-## 1. Visual System & Non-Negotiable Layout Rules
-- **Widget Frame:** User-selectable 4-tier width (`460` Compact · `480` Standard default · `560` Comfy · `620` Wide, persisted in `UserPrefs.uiSize`), `max-height: 680px` internal scroll, auto-expanding to `620×620` while **Modules & MCP** or **Pattern Rules** modals are open and gliding back on close. Frameless transparent OS window has a `+20px` transparent buffer around `.widget-frame` so shadows and spring settle never clip.
-- **Theme & Motion:** `Light | Dark | System` (`[data-theme="light"]` / `[data-theme="dark"]`, tracking `prefers-color-scheme: dark` live when `System`). Animations toggle (`On | Off`) sets `[data-motion="off"]` on `<html>` (and respects `prefers-reduced-motion: reduce`), immediately disabling all CSS transitions and spring physics.
-- **Unified Search Header (`[🔍 Input [☕] [✕]] [+] [⚙]`):**
-  - Inside right of search input: subdued line-art Stay Awake indicator (`☕`, rendered only when Stay Awake is enabled, immediately left of `✕`) and Clear (`✕`, rendered only when `query().length > 0`).
-  - Outside right of search input: borderless `28×28px` ghost `+` (Quick Add popover) and `⚙` (Settings popover: Manage counts, UI Size, Theme/Motion, Stay Awake switch).
-- **Adaptive Scope Pills & `26px` Footer:**
-  - Scope pill strip beneath the search bar stays `0px` hidden for `0` or `1` matched module and slides open (`28px`, `All (N)` + per-module hit counts) for `2+` modules, resetting to `All` on query clear.
-  - Whisper-quiet `26px` bottom bar shows neutral hints (`↑↓ Move · ↵ Open/Copy · Esc Clear`) on left and live count (`N indexed` / `X / N shown`) on right.
-- **Platform-Agnostic:** Zero OS window traffic lights or hardcoded OS key glyphs (`⌘`, `⌥`, `Win`).
-- **Gentle Tactile Cards & Zero Accordion Tree Lines:**
-  - L0 cards use subtle hover micro-lift (`translateY(-1px)`, `150ms`) and press (`scale(0.994)`, `80ms`) with zero hover shine and zero 3D tilt, suppressed while `.rolodex-list.is-scrolling` is active (`100ms` passive scroll guard).
-  - Never render `border-left` rails or indentation. Every nested child spans **100% width** in `.nested-stack` (`gap: 8px`), animating via `grid-template-rows: 0fr → 1fr` (`210ms`), depth `0 → 1 → 2` communicated strictly via alternating inset surfaces (`--surface-l0`, `--surface-l1`, `--surface-l2`) and 1px borders.
-- **Top-Right Controls (`RolodexCardShellComponent`):**
-  - **Pin (`📌`)**: Level 0 only, max 3 pins (`RolodexStateService`). Active pinned state MUST display the `--chip-blue-bg` / `--chip-blue-border` pill container (including on `link` cards).
-  - **Expand Chevron (`▸` / `▼`)**: Render ONLY if the card has a leaf body OR resolved `children[]`. Never render an empty expandable accordion.
-  - **`link` Layout**: Omit chevron; whole card is a clickable `<button>` with top-right `↗`.
+## 1. Two-Window Desktop Architecture (No In-HUD Settings Modals)
+Vex renders two distinct desktop windows from the same Angular 22 bundle and Go/Wails v3 backend:
 
-## 2. The 9 Registered Layout Components (`CardTemplateRegistry`)
-All extend `BaseCardTemplate<T>` and render inside `RolodexCardShellComponent` via `*ngComponentOutlet`:
-1. `GroupCardComponent` (`group`): Header-only; renders only nested `children[]`.
-2. `LinkCardComponent` (`link`): Handled as Single-Button card by shell (`↗`).
-3. `ActionListCardComponent` (`action-list`): Stacked full-width rows. Place `badge` + `primary`/`subtitle` cleanly without crowding; actions (`copy`/`open_url`) stay `flex-shrink: 0` on a right or second row so titles never wrap awkwardly.
-4. `FactsCardComponent` (`facts`): Optional segmented view-switcher pills (`views[]`, e.g. Metric / Imperial) + read-only 2-col fact grid. Render `[Copy]` button ONLY on facts where `copyable === true`.
-5. `SegmentsCardComponent` (`segments`): Equal-width Blue/Amber/Green token tiles + 1–2 sentence explanation + optional manual `⚡ Fetch Live Data` hydration bar (rendered by `RolodexCardShellComponent` via `linkedSignal` `activeNode` calling `fetchPatternLiveHTTP`) + nested children.
-6. `StepsCardComponent` (`steps`): N-column visual timeline + summary + bullets.
-7. `ConvertCardComponent` (`convert`): `Input ⇄ Output` strip + `[Copy]` + clickable equivalent pills.
-8. `TableCardComponent` (`table`): Sticky header (2–4 cols, max 8 visible rows), optional mono columns, `[Copy CSV]` + `[Copy MD]` footer.
-9. `SnippetCardComponent` (`snippet`): Optional compact inline `{{var}}` inputs + monospace code block + 1-click `[Copy]`.
+1. **Search HUD Window (Daily Driver — `/`):**
+   - **Frameless & transparent**, hidden from Dock/Taskbar, auto-hides on `Escape` (when query is empty) or window blur **unless `Stay Awake (☕)` is active**.
+   - **Width Presets (`uiSize`):** `460` (Compact) · `480` (**Default**) · `560` (Comfy) · `620` (Wide), persisted in Go `UserPrefs` (`~/.vex/config.json`) with `localStorage` fallback.
+   - **Zero Modal Resize Choreography:** Never auto-expand or shrink the Search HUD to `620×620` for management views; never wrap Modules, Patterns, or Settings inside in-HUD `<dialog>` modals or `⚙` popovers.
+2. **Vex Studio Window (Management & Authoring — `/studio` or `?window=studio`):**
+   - **Real native OS window** (standard macOS traffic lights / Windows min-max-close rendered natively by Wails v3 — **NEVER** render fake OS chrome or `⌘`/`⌥`/`Win` glyphs inside Angular components).
+   - Visible in Taskbar/`Alt+Tab`/`Cmd+Tab` while open, freely resizable (`920×680` default, `720×540` min), stays open on blur, and opens **front and center** on the active monitor (single-instance; re-focuses if already open).
+   - Houses **Modules & MCP** (Installed Modules vs. Starter Catalog + live MCP status + `[Copy Client JSON]`), **Pattern Rules** (top Live Test bar, Enabled toggle, example/entity chips, `Live GET`/`Live MCP` badges, collapsible `Edit JSON`), **Create / Author** (new cards, modules, patterns), and **Preferences** (HUD Style, Width, Bottom Cascade Direction, Theme, Animations, Launch at Login, Stay Awake default).
+   - Syncs preference/data changes to the Search HUD live via Wails v3 events.
 
-## 3. Empty State, Keyboard Flow & Dialog Standards
-- **Empty Search State:** Show **Pinned** (up to 3) + **Recent** (up to 6 from `listRecentCards()`), with a subtle total indexed count. Record usage on expand, open, or copy.
-- **Single-Result Auto-Expand:** When an active search returns exactly 1 result, pass `[autoExpand]="true"` to `RolodexCardShellComponent` so the lone match opens expanded immediately (while remaining collapsible via `linkedSignal`).
-- **Keyboard Navigation:** `ArrowDown` / `ArrowUp` selects Level 0 cards; `Enter` opens `link`, toggles expand, or copies primary output; `Escape` clears query first, then hides window on second press.
-- **Dialogs (`<dialog>` + `.showModal()`):**
-  - Set initial focus on modal heading (`tabindex="-1"`) or search/test input—never leave an aggressive focus ring on `Close`.
-  - **Modules Dialog:** Separate **Installed Modules** (full-width title row 1, description row 2, metadata + `[Enabled] [Copy JSON] [Delete]` footer row 3) from **Starter Catalog** (`[Install]` button; zero ambiguous checkboxes). Bottom MCP sections show live server status + `[Copy Client JSON]`, read-only `gh`/`az` CLI auth status pills, and 1-click GitHub/Azure DevOps external MCP preset connect/test/disconnect cards.
-  - **Patterns Dialog:** Place **Live Test** bar at top with non-truncated placeholder; show per-rule Enabled toggle, example input, linked entity chips, and `Live GET` / `Live MCP` badge; keep raw regex + JSON editor inside a collapsible `Edit JSON` disclosure.
+---
 
-## 4. Angular 22 Zoneless & Verification Commands
-- Standalone components, `ChangeDetectionStrategy.OnPush`, Signals, `linkedSignal` for input-derived mutable state, explicit `[ngModel]` + `(ngModelChange)` for signal-bound form fields.
-- Verify offline:
-  `cd frontend && /opt/homebrew/Cellar/deno/2.9.8/bin/deno task typecheck && /opt/homebrew/Cellar/deno/2.9.8/bin/deno task test && /opt/homebrew/Cellar/deno/2.9.8/bin/deno task build`
+## 2. Search HUD Header & Dual Presentation Styles
+
+### Search HUD Header (`[Search [✕]] [☕] [⚙]`)
+- **No `+` button** in the Search HUD (creation lives in Vex Studio).
+- **Search Input (`flex: 1`):** Left search icon + input; inside far-right `[✕]` clear button rendered **only** when `query().length > 0`.
+- **`[☕]` Stay Awake Toggle (`28×28px` borderless ghost button):** Directly left of `⚙`, wired to Go `SetStayAwake`/`GetStayAwake` (keeps the Search HUD pinned open on blur and toggles `window.SetAlwaysOnTop(enabled)`, wrapped in `application.InvokeAsync` on macOS — **not** OS sleep prevention). Uses `aria-pressed` and tooltip `"Stay Awake: keep Vex open on top"` — muted outline when off, subtle warm amber pill tint when active. Also supports local `Ctrl+Shift+P` when the HUD has focus.
+- **`[⚙]` Open Vex Studio (`28×28px` borderless ghost button):** Directly opens/focuses the native Vex Studio window (no popover).
+
+### User-Selectable HUD Styles (`hudStyle`: `"classic"` | `"floating-deck"`)
+1. **`"classic"`:** Unified boxed Rolodex container (`max-height: 680px` internal scroll, Light/Dark canvas surface, compact `26px` bottom status bar).
+2. **`"floating-deck"` (Minimal Floating Search Bar + Expandable Notification Stack):**
+   - Detached floating search bar with transparent gaps separating it from cards (no enclosing box, no footer bar, and hidden scrollbar in `.frame-scroll.is-floating` while preserving wheel/trackpad/keyboard scroll).
+   - **Empty Query (Resting Deck):** Pinned + Recent cards tuck tightly behind Card #1 (measured dynamically via `--deck-card-h`, `9px` peeks at `scale(0.955)` / `scale(0.91)`). Hovering, scrolling, pressing `ArrowDown`, or `Tab`/`Shift+Tab` focusing into the deck smoothly fans cards out (`280ms` spring + `--deck-i` stagger) into separated full-width cards (`gap: 8px`); moving the pointer off the deck smoothly glides them back into the peeking stack (`180ms` anti-flicker delay, delaying downward OS window shrink by `270ms` so the glide never clips) while remembering expanded card state (`[stowed]`) to auto-restore on re-hover.
+   - **Stay Awake (`☕`) Active-Search Idle Stow:** During an active search with `Stay Awake` enabled, leaving the HUD and working in another window for `7s` smoothly stows expanded cards and tucks the results into the 3-card peeking stack with the last-hovered/focused card promoted to the top; hovering or focusing back immediately fans the full ranked list out and restores remembered expanded cards.
+   - **Active Query:** Immediately renders matches as separated, detached full-width floating cards (`gap: 8px`). Adaptive multi-module scope pills (`2+` modules) float in the gap with high-contrast opaque/near-opaque surfaces.
+   - **Shadow-Bleed Guard:** Scrollable detached card lists must use generous inner padding paired with matching negative margins (`padding: 4px 18px 24px 18px; margin: -4px -18px -24px -18px`) inside a Wails window with `>=20px` transparent buffer so drop shadows never clip.
+
+---
+
+## 3. Screen- & Position-Aware Anchoring & Motion Rules
+- **Anchor Modes (`data-anchor="top" | "bottom"`):**
+  - **Top Tray / Global Hotkey (`data-anchor="top"`):** Search bar at top; cards cascade **downward**.
+  - **Bottom Tray (`data-anchor="bottom"`):** Search bar anchored at bottom closest to the tray. Respects persisted `bottomCascadeDirection`:
+    - **`"up"` (Default):** Card #1 sits immediately above the search bar; Cards #2, #3 stack upward above it.
+    - **`"down"`:** Search bar stays anchored at the bottom while the card stack above reads top-to-bottom (Card #1 at top → #2 → #3 closest to search bar).
+  - **Inner Card Invariant:** Content inside any expanded card (`L0 → L1 → L2`) **always** reads and unfolds top-to-bottom regardless of anchor or cascade direction.
+- **Restrained Tactile Motion, Focus Glow & Reduced Motion:**
+  - Zero hover shine and zero passive 3D mouse-tilt. Theme-aware soft focus glow (`--glow-border` / `--glow-shadow`) unifies hover, selection, and keyboard focus on L0 cards (suppressed during `.is-scrolling`).
+  - L0 `:hover`/`:active` are isolated via `:not(:has(...))` so interacting with nested cards, pins, or inner buttons/links never squishes L0; nested `L1`/`L2` cards get a local pop jiggle (`.is-nested-pop`) on expand, inner clickable buttons/pills get a local spring pop-back (`scale(0.93) → 1.025`), and HUD width preset changes play `@keyframes vex-jelly-resize`.
+  - Animated `grid-template-rows` expand (`180ms` grounded L0 / `210ms` spring L1–L2) and smooth `140ms` animated collapse (`bodyMounted` + `[attr.inert]`).
+  - When `[data-motion="off"]` or `prefers-reduced-motion: reduce` is active, disable all transitions, jelly/pop animations, and fanning, and render Floating Deck cards cleanly unstacked.
+
+---
+
+## 4. Non-Negotiable Card Geometry & 9 Canonical Layouts
+- **Light & Dark Mode:** `[data-theme="light"]` / `[data-theme="dark"]` (`<meta name="color-scheme" content="light dark">`).
+- **Zero Accordion Tree Lines:** Never render `border-left` rails or indentation. Nested children span **100% width** in `.nested-stack` (`gap: 8px`), communicating depth `0 → 1 → 2` strictly via alternating inset surfaces (`--surface-l0`, `--surface-l1`, `--surface-l2`) and 1px borders.
+- **Shell Controls (`RolodexCardShellComponent`):**
+  - **Pin (subdued line-art SVG)**: Level 0 only (max 3 pins); muted outline when unpinned, `--chip-blue-bg` / `--chip-blue-border` / `--chip-blue-text` pill highlight with subtle tint fill when pinned (including on `link` cards).
+  - **Expand Chevron (`▸` / `▼`)**: Omit if the card has neither leaf body nor `children[]` (zero empty accordions).
+  - **`link` Layout**: Omit chevron; whole card is clickable via a native `<button type="button">` with top-right `↗` and a sibling native Pin `<button type="button">` (zero nested interactive controls).
+- **9 Registered Layouts (`CardTemplateRegistry`, extending `BaseCardTemplate<T>`):**
+  1. `group` — Header-only container; renders only nested `children[]`.
+  2. `link` — Single-Button card (`↗`).
+  3. `action-list` — Full-width rows with stoplight badges and `flex-shrink: 0` action buttons so titles never wrap awkwardly.
+  4. `facts` — Optional `views[]` switcher + read-only 2-col grid; `[Copy]` rendered **only** when `fact.copyable === true`.
+  5. `segments` — Equal-width Blue/Amber/Green token tiles + 1–2 sentence explanation + nested children.
+  6. `steps` — N-column visual timeline + summary + bullets.
+  7. `convert` — `Input ⇄ Output` strip + `[Copy]` + clickable equivalent pills.
+  8. `table` — Sticky header (2–4 cols, ≤8 visible rows), optional mono columns, `[Copy CSV]` / `[Copy MD]`.
+  9. `snippet` — Compact inline `{{var}}` inputs + monospace block + 1-click `[Copy]`.
+- **Empty State:** Pinned (max 3) + Recent (max 6 via `listRecentCards()`); record usage via `recordCardUsed(id)` on expand, open, or copy.
+
+---
+
+## 5. Accessibility, Tab Order, Spacebar Toggle & Reverse Tab
+- **Semantic HTML Only:** All interactive controls use native `<input>`, `<button type="button">`, or `<a>` with **zero positive `tabindex`** values and high-contrast `:focus-visible` rings in both Light and Dark mode.
+- **ARIA & Live Regions:**
+  - Collapsible card headers: `aria-expanded` + `aria-controls`.
+  - Toggle buttons (`☕`, scope pills): `aria-pressed`.
+  - Result count and toast announcements: `aria-live="polite"`.
+- **Logical Tab Order & Reverse Tab (`Shift+Tab`):**
+  - `Search Input` → `[✕]` (when visible) → `[☕]` → `[⚙]` → `Scope Pills` (when visible) → `Card #1 Header` → (expanded card actions/children) → `Card #2 Header` → …
+  - `Shift+Tab` traverses cleanly in reverse across all styles and anchor orientations, auto-fanning a resting Floating Deck if focus enters it, and wraps circularly inside the Search HUD so focus never leaks into invisible WebView chrome.
+- **Spacebar Container Toggle:** When focus is on any collapsible card header (`L0`, `L1`, or `L2`), pressing `Space` (`e.preventDefault()`) toggles expand/collapse **while keeping focus on that header** (pressing `Space` again without tabbing forward collapses it; `Tab` moves into revealed controls). `Space` inside text inputs types literal spaces normally.
+- **Quick Keys:** `ArrowUp`/`ArrowDown` moves L0 selection, `Enter` triggers primary action, `Escape` clears query first and hides HUD on second press.
+
+---
+
+## 6. Angular 22 & Verification Commands
+- Standalone components, `ChangeDetectionStrategy.OnPush`, Signals, `linkedSignal`, explicit `[ngModel]` + `(ngModelChange)`.
+- **macOS:** `cd frontend && /opt/homebrew/Cellar/deno/2.9.8/bin/deno task typecheck && /opt/homebrew/Cellar/deno/2.9.8/bin/deno task test && /opt/homebrew/Cellar/deno/2.9.8/bin/deno task build`
+- **Windows:** `cd frontend; deno task typecheck; deno task test; deno task build`

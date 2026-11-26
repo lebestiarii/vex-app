@@ -123,10 +123,11 @@ func main() {
 
 	launcherWin := app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:            info.Name,
-		Width:            initialPrefs.UISize,
+		URL:              "/",
+		Width:            initialPrefs.UISize + 40,
 		Height:           680,
 		MinWidth:         420,
-		MinHeight:        120,
+		MinHeight:        80,
 		Frameless:        true,
 		AlwaysOnTop:      initialPrefs.StayAwake,
 		Hidden:           initialPrefs.OnboardingCompleted,
@@ -142,6 +143,72 @@ func main() {
 			DisableFramelessWindowDecorations: true,
 			HiddenOnTaskbar:                   true,
 		},
+	})
+
+	// Native OS "Vex Studio" window (single-instance, standard OS chrome, stays open on blur).
+	studioWin := app.Window.NewWithOptions(application.WebviewWindowOptions{
+		Title:           info.Name + " Studio",
+		URL:             "/?window=studio",
+		Width:           920,
+		Height:          680,
+		MinWidth:        720,
+		MinHeight:       540,
+		Frameless:       false,
+		AlwaysOnTop:     false,
+		Hidden:          true,
+		HideOnFocusLost: false,
+		InitialPosition: application.WindowCentered,
+		BackgroundType:  application.BackgroundTypeSolid,
+	})
+
+	// Hide instead of destroying on native close so single-instance re-open is instant.
+	studioWin.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) {
+		e.Cancel()
+		application.InvokeAsync(func() {
+			studioWin.Hide()
+		})
+	})
+
+	openStudio := func(section string) {
+		norm := NormalizeStudioSection(section)
+		application.InvokeAsync(func() {
+			if !studioWin.IsVisible() {
+				screen, _ := launcherWin.GetScreen()
+				if screen == nil {
+					screen, _ = studioWin.GetScreen()
+				}
+				if screen == nil {
+					screen = app.Screen.GetPrimary()
+				}
+				w, h := studioWin.Size()
+				if w < 720 {
+					w = 920
+				}
+				if h < 540 {
+					h = 680
+				}
+				if screen != nil {
+					wa := WorkAreaFromScreen(screen)
+					p := ComputeStudioCenteredPlacement(wa, w, h, defaultWindowMargin)
+					studioWin.SetScreen(screen)
+					studioWin.SetRelativePosition(p.RelX, p.RelY)
+				} else {
+					studioWin.Center()
+				}
+				studioWin.Show()
+			} else if studioWin.IsMinimised() {
+				studioWin.UnMinimise()
+			}
+			studioWin.Focus()
+			studioWin.EmitEvent("vex:studio-section", norm)
+		})
+	}
+
+	backend.AppService.SetOpenStudioHandler(openStudio)
+	backend.AppService.SetEventBroadcaster(func(name string, payload any) {
+		application.InvokeAsync(func() {
+			app.Event.Emit(name, payload)
+		})
 	})
 
 	launcherWin.OnWindowEvent(events.Common.WindowLostFocus, func(_ *application.WindowEvent) {
@@ -169,11 +236,13 @@ func main() {
 			}
 
 			winW, winH := launcherWin.Size()
-			if winW <= 0 {
-				winW = 780
-			}
+			wantW := backend.AppService.GetUserPrefs().UISize + 40
 			if winH <= 0 {
 				winH = 540
+			}
+			if winW != wantW {
+				winW = wantW
+				launcherWin.SetSize(winW, winH)
 			}
 
 			anchor := AnchorDown
@@ -204,8 +273,10 @@ func main() {
 				anchor = p.Anchor
 			}
 
-			backend.AppService.SetAnchorDirection(anchor)
-			launcherWin.EmitEvent("vex:anchor", string(anchor))
+			anchorMode := AnchorModeFromDirection(anchor)
+			backend.AppService.SetAnchorMode(anchorMode)
+			launcherWin.EmitEvent("vex:anchor", string(anchorMode))
+			launcherWin.EmitEvent("vex:anchor-changed", string(anchorMode))
 			launcherWin.Show()
 			launcherWin.Focus()
 			launcherWin.EmitEvent("vex:focus")
@@ -219,13 +290,6 @@ func main() {
 	})
 
 	backend.AppService.SetResizeHandler(func(width, height int) {
-		clampedH := height
-		if clampedH < 120 {
-			clampedH = 120
-		}
-		if clampedH > 720 {
-			clampedH = 720
-		}
 		application.InvokeAsync(func() {
 			oldW, oldH := launcherWin.Size()
 			clampedW := width
@@ -233,40 +297,54 @@ func main() {
 				clampedW = oldW
 			}
 			if clampedW < 420 {
-				clampedW = 480
+				clampedW = 500
 			}
-			if clampedW > 660 {
-				clampedW = 660
+			if clampedW > 700 {
+				clampedW = 700
 			}
+
+			clampedH := height
+			if clampedH <= 0 {
+				clampedH = oldH
+			}
+			if clampedH < 80 {
+				clampedH = 80
+			}
+			if clampedH > 740 {
+				clampedH = 740
+			}
+
 			if clampedW == oldW && clampedH == oldH {
 				return
 			}
 			relX, relY := launcherWin.RelativePosition()
-			launcherWin.SetSize(clampedW, clampedH)
-			if oldW > 0 && clampedW != oldW {
-				newRelX := relX - (clampedW-oldW)/2
-				screen, _ := launcherWin.GetScreen()
-				if screen == nil {
-					screen = app.Screen.GetPrimary()
-				}
-				if screen != nil {
-					wa := WorkAreaFromScreen(screen)
-					maxX := wa.Width - clampedW - defaultWindowMargin
-					if newRelX < defaultWindowMargin {
-						newRelX = defaultWindowMargin
-					}
-					if maxX > defaultWindowMargin && newRelX > maxX {
-						newRelX = maxX
-					}
-				}
-				launcherWin.SetRelativePosition(newRelX, relY)
+			newRelX, newRelY := relX, relY
+			screen, _ := launcherWin.GetScreen()
+			if screen == nil {
+				screen = app.Screen.GetPrimary()
 			}
-		})
-	})
+			wa := WorkAreaFromScreen(screen)
+			launcherWin.SetSize(clampedW, clampedH)
 
-	backend.AppService.SetStayAwakeHandler(func(enabled bool) {
-		application.InvokeAsync(func() {
-			launcherWin.SetAlwaysOnTop(enabled)
+			positionChanged := false
+			if oldW > 0 && clampedW != oldW {
+				newRelX = relX - (clampedW-oldW)/2
+				maxX := wa.Width - clampedW - defaultWindowMargin
+				if newRelX < defaultWindowMargin {
+					newRelX = defaultWindowMargin
+				}
+				if maxX > defaultWindowMargin && newRelX > maxX {
+					newRelX = maxX
+				}
+				positionChanged = true
+			}
+			if oldH > 0 && clampedH != oldH && backend.AppService.GetAnchorMode() == string(AnchorModeBottom) {
+				newRelY = ComputeBottomAnchoredResizeY(wa, relY, oldH, clampedH, defaultWindowMargin)
+				positionChanged = true
+			}
+			if positionChanged {
+				launcherWin.SetRelativePosition(newRelX, newRelY)
+			}
 		})
 	})
 
@@ -275,9 +353,38 @@ func main() {
 	})
 
 	trayMenu := app.NewMenu()
-	toggleMenuItem := trayMenu.Add("Toggle " + info.Name + " (" + hotkey + ")").OnClick(func(_ *application.Context) {
+	toggleMenuItem := trayMenu.Add("Open " + info.Name + " (" + hotkey + ")").OnClick(func(_ *application.Context) {
 		toggleLauncher(TriggerTray)
 	})
+	stayAwakeItem := trayMenu.AddCheckbox("Stay Awake", backend.AppService.GetStayAwake())
+	stayAwakeItem.OnClick(func(_ *application.Context) {
+		next := !backend.AppService.GetStayAwake()
+		if err := backend.AppService.SetStayAwake(next); err != nil {
+			app.Logger.Error("Failed to toggle stay awake", "enabled", next, "error", err)
+		}
+	})
+	backend.AppService.SetStayAwakeHandler(func(enabled bool) {
+		application.InvokeAsync(func() {
+			launcherWin.SetAlwaysOnTop(enabled)
+			stayAwakeItem.SetChecked(enabled)
+		})
+	})
+
+	trayMenu.AddSeparator()
+	trayMenu.Add(info.Name + " Studio — Modules & MCP").OnClick(func(_ *application.Context) {
+		openStudio("modules")
+	})
+	trayMenu.Add(info.Name + " Studio — Pattern Rules").OnClick(func(_ *application.Context) {
+		openStudio("patterns")
+	})
+	trayMenu.Add(info.Name + " Studio — Create / Author").OnClick(func(_ *application.Context) {
+		openStudio("create")
+	})
+	trayMenu.Add(info.Name + " Studio — Preferences").OnClick(func(_ *application.Context) {
+		openStudio("preferences")
+	})
+
+	trayMenu.AddSeparator()
 	launchAtLoginItem := trayMenu.AddCheckbox("Launch at Login", backend.AppService.GetLaunchAtLogin())
 	launchAtLoginItem.OnClick(func(_ *application.Context) {
 		next := !backend.AppService.GetLaunchAtLogin()
@@ -319,7 +426,7 @@ func main() {
 			return err
 		}
 		application.InvokeAsync(func() {
-			toggleMenuItem.SetLabel("Toggle " + info.Name + " (" + newKey + ")")
+			toggleMenuItem.SetLabel("Open " + info.Name + " (" + newKey + ")")
 		})
 		return nil
 	})

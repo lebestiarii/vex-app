@@ -2,13 +2,11 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  effect,
-  ElementRef,
   inject,
   input,
+  OnInit,
   output,
   signal,
-  viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
@@ -22,32 +20,25 @@ import { RolodexStateService } from '../services/rolodex-state.service';
 import { VexBridgeService } from '../services/vex-bridge.service';
 
 @Component({
-  selector: 'app-modules-dialog',
+  selector: 'app-modules-panel',
   standalone: true,
   imports: [FormsModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <dialog
-      #dialogEl
-      class="vex-dialog"
-      aria-labelledby="modules-dialog-title"
-      (cancel)="onNativeClose()"
-    >
-      <div class="dialog-inner">
-        <header class="dialog-header">
-          <div class="header-copy">
-            <h2 #dialogTitle id="modules-dialog-title" class="dialog-title" tabindex="-1">
-              {{ onboardingMode() ? 'Choose Starter Modules' : 'Optional Modules & MCP' }}
-            </h2>
-            <p class="dialog-sub">
-              Every module is optional and stored as an editable JSON file in your user modules folder.
-              Toggle, update via MCP, or delete any module at any time.
-            </p>
-          </div>
-          <button type="button" class="close-btn" (click)="closeDialog()">Close</button>
-        </header>
+    <div class="studio-panel" aria-labelledby="modules-panel-title">
+      <header class="panel-header">
+        <div class="header-copy">
+          <h2 id="modules-panel-title" class="panel-title">
+            {{ onboardingMode() ? 'Choose Starter Modules' : 'Modules & MCP' }}
+          </h2>
+          <p class="panel-sub">
+            Every module is optional and stored as an editable JSON file in your user modules folder.
+            Toggle, update via MCP, or delete any module at any time.
+          </p>
+        </div>
+      </header>
 
-        <div class="dialog-body">
+      <div class="panel-body">
           @if (!onboardingMode() && installed().length > 0) {
             <section class="section-block" aria-label="Installed Modules">
               <h3 class="section-heading">Installed Modules ({{ installed().length }})</h3>
@@ -324,53 +315,46 @@ import { VexBridgeService } from '../services/vex-bridge.service';
           }
         </div>
       </div>
-    </dialog>
   `,
   styles: [
     `
-      .vex-dialog {
-        width: min(640px, calc(100vw - 24px));
-        max-height: calc(100vh - 32px);
-        padding: 0;
-        border: 1px solid var(--border-l0);
-        border-radius: 14px;
-        background: var(--bg-shell);
-        color: var(--text-primary);
-        box-shadow: var(--shadow-shell);
+      :host {
+        display: block;
+        width: 100%;
       }
-      .vex-dialog::backdrop {
-        background: rgba(9, 9, 11, 0.48);
-      }
-      .dialog-inner {
+      .studio-panel {
         display: flex;
         flex-direction: column;
-        max-height: calc(100vh - 36px);
+        gap: 16px;
+        color: var(--text-primary);
       }
-      .dialog-header {
+      .panel-header {
         display: flex;
         align-items: flex-start;
         justify-content: space-between;
         gap: 12px;
-        padding: 15px 16px 12px;
+        padding-bottom: 12px;
         border-bottom: 1px solid var(--border-divider);
       }
       .header-copy {
         min-width: 0;
         flex: 1;
       }
-      .dialog-title {
+      .panel-title {
         margin: 0;
-        font-size: 16px;
+        font-size: 18px;
         font-weight: 700;
       }
-      .dialog-title:focus {
-        outline: none;
-      }
-      .dialog-sub {
+      .panel-sub {
         margin: 4px 0 0;
-        font-size: 12px;
+        font-size: 12.5px;
         color: var(--text-muted);
         line-height: 1.45;
+      }
+      .panel-body {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
       }
       .close-btn {
         min-block-size: 28px;
@@ -656,10 +640,8 @@ import { VexBridgeService } from '../services/vex-bridge.service';
     `,
   ],
 })
-export class ModulesDialogComponent {
-  readonly open = input<boolean>(false);
+export class ModulesPanelComponent implements OnInit {
   readonly onboardingMode = input<boolean>(false);
-  readonly closed = output<void>();
   readonly modulesChanged = output<void>();
 
   readonly bridge = inject(VexBridgeService);
@@ -688,23 +670,8 @@ export class ModulesDialogComponent {
     this.starters().filter((s) => !s.installed)
   );
 
-  private readonly dialogEl = viewChild<ElementRef<HTMLDialogElement>>('dialogEl');
-  private readonly dialogTitle = viewChild<ElementRef<HTMLElement>>('dialogTitle');
-
-  constructor() {
-    effect(() => {
-      const isOpen = this.open();
-      const el = this.dialogEl()?.nativeElement;
-      if (!el) return;
-      if (isOpen && !el.open) {
-        el.showModal();
-        // Focus modal heading (tabindex="-1") instead of leaving a harsh focus ring on Close
-        this.dialogTitle()?.nativeElement.focus({ preventScroll: true });
-        void this.refresh();
-      } else if (!isOpen && el.open) {
-        el.close();
-      }
-    });
+  ngOnInit(): void {
+    void this.refresh();
   }
 
   async refresh(): Promise<void> {
@@ -865,9 +832,6 @@ export class ModulesDialogComponent {
     }
     await this.refresh();
     this.modulesChanged.emit();
-    if (this.onboardingMode()) {
-      this.closeDialog();
-    }
   }
 
   async toggleModule(mod: ModuleStatus): Promise<void> {
@@ -906,13 +870,6 @@ export class ModulesDialogComponent {
     );
     void this.state.copyText('MCP Client JSON', snippet);
   }
-
-  closeDialog(): void {
-    this.dialogEl()?.nativeElement.close();
-    this.closed.emit();
-  }
-
-  onNativeClose(): void {
-    this.closed.emit();
-  }
 }
+
+export { ModulesPanelComponent as ModulesDialogComponent };

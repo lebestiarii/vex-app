@@ -113,4 +113,33 @@ describe('RolodexStateService', () => {
     vi.advanceTimersByTime(3500);
     expect(svc.toasts()).toEqual([]);
   });
+
+  it('persists hudStyle and bottomCascadeDirection in localStorage and normalizes anchorMode', () => {
+    const svc = createService();
+    expect(svc.hudStyle()).toBe('classic');
+    expect(svc.bottomCascadeDirection()).toBe('up');
+    expect(svc.anchorMode()).toBe('top');
+
+    svc.hydrateFromPrefs({
+      onboardingCompleted: true,
+      powerUserMode: false,
+      hudStyle: 'floating-deck',
+      bottomCascadeDirection: 'down',
+      uiSize: 560,
+      theme: 'dark',
+      animationsEnabled: false,
+      stayAwake: true,
+    });
+    expect(svc.hudStyle()).toBe('floating-deck');
+    expect(svc.bottomCascadeDirection()).toBe('down');
+    expect(localStorage.getItem('vex.rolodex.hudStyle.v1')).toBe('floating-deck');
+    expect(localStorage.getItem('vex.rolodex.bottomCascade.v1')).toBe('down');
+    expect(svc.uiSize()).toBe(560);
+    expect(svc.stayAwake()).toBe(true);
+
+    svc.setAnchorMode('up');
+    expect(svc.anchorMode()).toBe('bottom');
+    svc.setAnchorMode('top');
+    expect(svc.anchorMode()).toBe('top');
+  });
 });

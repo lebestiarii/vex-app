@@ -314,4 +314,88 @@ describe('RolodexCardShellComponent', () => {
     expect(failFix.nativeElement.textContent).toContain('GitHub issue reference.');
     expect(failFix.nativeElement.textContent).toContain('Live lookup unavailable');
   });
+
+  it('uses sibling native buttons on pinnable L0 link cards (zero nested interactive controls)', async () => {
+    const linkNode: CardNode = {
+      id: 'link-a11y',
+      layout: 'link',
+      icon: '🌐',
+      title: 'Docs Portal',
+      chips: [],
+      data: { url: 'https://docs.example.com' },
+    };
+
+    const fixture = await renderShell(linkNode, 0);
+    const linkBtn = fixture.nativeElement.querySelector('button.link-card-trigger') as HTMLButtonElement | null;
+    const pinBtn = fixture.nativeElement.querySelector('button.pin-btn') as HTMLButtonElement | null;
+    expect(linkBtn).not.toBeNull();
+    expect(pinBtn).not.toBeNull();
+    expect(linkBtn!.contains(pinBtn!)).toBe(false);
+    expect(pinBtn!.contains(linkBtn!)).toBe(false);
+    expect(fixture.nativeElement.querySelector('[role="button"]')).toBeNull();
+  });
+
+  it('exposes aria-expanded/aria-controls and toggles expand/collapse with Space without losing focus', async () => {
+    const nestedNode: CardNode = {
+      id: 'carrier-klm',
+      layout: 'facts',
+      icon: '✈️',
+      title: 'KLM Cargo (KL)',
+      defaultExpanded: false,
+      chips: [{ label: 'Prefix 074', tone: 'amber' }],
+      data: { facts: [{ label: 'Hub', value: 'AMS', copyable: true }] },
+      children: [
+        {
+          id: 'klm-guide',
+          layout: 'facts',
+          icon: '📘',
+          title: 'Booking Guide',
+          defaultExpanded: false,
+          chips: [],
+          data: { facts: [{ label: 'Cut-off', value: '4h' }] },
+        },
+      ],
+    };
+
+    const fixture = await renderShell(nestedNode, 0);
+    const trigger = fixture.nativeElement.querySelector('button.title-trigger') as HTMLButtonElement;
+    const controlsId = trigger.getAttribute('aria-controls');
+    expect(controlsId).toBeTruthy();
+    expect(fixture.nativeElement.querySelector(`#${controlsId}`)).not.toBeNull();
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+
+    trigger.focus();
+    const spaceExpand = new KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true, cancelable: true });
+    trigger.dispatchEvent(spaceExpand);
+    await fixture.whenStable();
+
+    expect(spaceExpand.defaultPrevented).toBe(true);
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    expect(document.activeElement).toBe(trigger);
+
+    // Child header & copy buttons are now revealed for Tab navigation
+    const childTriggers = fixture.nativeElement.querySelectorAll('button.title-trigger') as NodeListOf<HTMLButtonElement>;
+    expect(childTriggers.length).toBe(2);
+    expect(childTriggers[1].getAttribute('aria-expanded')).toBe('false');
+
+    // Space on child header toggles nested L1 container while keeping focus on child and triggers L1 pop jiggle (not L0)
+    childTriggers[1].focus();
+    const childSpace = new KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true, cancelable: true });
+    childTriggers[1].dispatchEvent(childSpace);
+    await new Promise((r) => setTimeout(r, 15));
+    await fixture.whenStable();
+    expect(childTriggers[1].getAttribute('aria-expanded')).toBe('true');
+    expect(document.activeElement).toBe(childTriggers[1]);
+    expect(fixture.nativeElement.querySelector('article[data-depth="1"].is-nested-pop')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('article[data-depth="0"].is-nested-pop')).toBeNull();
+
+    // Pressing Space again on L0 header collapses without losing focus
+    trigger.focus();
+    const spaceCollapse = new KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true, cancelable: true });
+    trigger.dispatchEvent(spaceCollapse);
+    await fixture.whenStable();
+    expect(spaceCollapse.defaultPrevented).toBe(true);
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(trigger);
+  });
 });

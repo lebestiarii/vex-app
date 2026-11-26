@@ -1,6 +1,6 @@
 # Vex — Antigravity Workspace Workflow & Guardrails
 
-Always follow this rule alongside `AGENTS.md` and `.agent/skills/`. Every new feature, refactor, or multi-step chat MUST follow the exact Planning → Execution → Walkthrough → AAR → Merge rhythm defined in `.agent/skills/after-action-review/SKILL.md`.
+Always follow this rule alongside `AGENTS.md`, global workflow skills (`phase-planning-and-aar`, `doc-and-skill-drift-sweep`), and domain skills in `.agent/skills/`.
 
 ## 1. Architecture & Codebase Guardrails
 - **Acyclic Go Packages:** `internal/models → internal/indexer → internal/search → internal/plugins → internal/mcp → main`. Never introduce circular imports; expose interfaces from `internal/search` when wiring higher layers.
@@ -17,10 +17,13 @@ Always follow this rule alongside `AGENTS.md` and `.agent/skills/`. Every new fe
 - **No Unapproved Merges or Pushes:** Never merge a worktree into a feature branch, never merge a feature branch into `main`, and never run `git push` until the user explicitly approves the Phase-End Verification Walkthrough.
 - **Post-Approval Cleanup:** Once approved, merge worktree → `feat/<topic>` (if applicable), merge `feat/<topic>` → `main`, and list stale worktrees (`git worktree list`) and merged branches (`git branch --merged main`) for pruning.
 
-## 3. Mandatory Phase Rhythm (Delegates to `after-action-review` Skill)
-1. **Pre-Phase Plan & Pause:** Before editing files, break work into **Phases → Stories (`X.1`, `X.2`, …)** with intent, file scope, and acceptance criteria, output the **AI Model, Context & Reasoning Plan** table (with intensity and strong vs. lighter model justification), confirm branch/worktree isolation, and **pause** for approval/model switching.
-2. **Phase-End Verification Gate:** Run all relevant toolchain checks below and execute the **8-point Documentation, Diagram & Skill Drift Sweep** (`.agent/skills/doc-drift-sweep/SKILL.md`).
-3. **Structured AAR & User Walkthrough:** Deliver all 7 required sections from `.agent/skills/after-action-review/SKILL.md` (gate/drift results, changes by story with `file://` links, what went well, what went poorly, skill/instruction add/improve/remove recommendations, compact vs. fresh-chat + next-model handoff, and a step-by-step **User Verification Walkthrough**). **Pause for user approval** before merging.
+## 3. Mandatory Phase Rhythm (Delegates to Global `phase-planning-and-aar` & `doc-and-skill-drift-sweep`)
+1. **Pre-Phase Plan & Pause (`phase-planning-and-aar`):** Run Up-Front RCA (if bug/refactor), decompose into **Phases → Stories (`X.1`, `X.2`, …)** with `XS`–`XL` sizing (mandatory `XL` split), output the Execution Topology & Model Plan, confirm branch/worktree isolation (`git-branch-and-worktree-flow`), and **pause** for approval before coding.
+2. **Phase-End Verification & Vex-Specific Drift Checks (`doc-and-skill-drift-sweep`):** Run the toolchain commands below plus a Diff Sweep (intermediate phases) or Full 7-Point Sweep (pre-merge), specifically verifying Vex invariants:
+   - `docs/TEMPLATE_BLUEPRINTS.md` matches all 9 Angular layout components (`frontend/src/app/templates/`).
+   - `models.CardJSONSchema()` (`schema://search-card`) matches `internal/models/` strict structs.
+   - Registered MCP tool/resource counts in `internal/mcp/server.go` (20 tools, 7 resources/templates) and `buildinfo.go` (`AppVersion`) match `README.md`, `docs/ARCHITECTURE.md`, `llms.txt`, and `vex-architecture/SKILL.md`.
+3. **Tiered AAR & User Walkthrough:** Deliver AAR-Lite (intermediate) or AAR-Full (pre-merge) + step-by-step **User Verification Walkthrough**, and **pause for user approval** before merging or pruning.
 
 ## 4. Build & Verification Toolchains
 ### macOS (Homebrew paths for sandboxed agents)

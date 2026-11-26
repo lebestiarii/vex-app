@@ -6,11 +6,14 @@ import {
   CollectionStats,
   ConnectedServerStatus,
   ExternalServerConfig,
+  HUDAnchorMode,
   LogDiagnostics,
   ModuleStatus,
   PatternRule,
+  SearchCardDraft,
   SegmentTile,
   StarterModuleInfo,
+  StudioSection,
   UserPrefs,
 } from '../models/card-node.model';
 
@@ -31,10 +34,13 @@ export class VexBridgeService {
   private sessionPrefs: UserPrefs = {
     onboardingCompleted: false,
     powerUserMode: false,
+    hudStyle: 'classic',
+    bottomCascadeDirection: 'up',
     uiSize: 480,
     theme: 'system',
     animationsEnabled: true,
     stayAwake: false,
+    launchAtLogin: false,
   };
 
   private async getRuntime(): Promise<WailsRuntimeModule | null> {
@@ -267,6 +273,86 @@ export class VexBridgeService {
   async setStayAwake(enabled: boolean): Promise<void> {
     this.sessionPrefs = { ...this.sessionPrefs, stayAwake: enabled };
     await this.call('SetStayAwake', enabled);
+  }
+
+  async getLaunchAtLogin(): Promise<boolean> {
+    const res = await this.call<boolean>('GetLaunchAtLogin');
+    return res ?? Boolean(this.sessionPrefs.launchAtLogin);
+  }
+
+  async setLaunchAtLogin(enabled: boolean): Promise<boolean> {
+    this.sessionPrefs = { ...this.sessionPrefs, launchAtLogin: enabled };
+    const res = await this.call<boolean>('SetLaunchAtLogin', enabled);
+    return res ?? enabled;
+  }
+
+  async getAnchorMode(): Promise<HUDAnchorMode> {
+    const res = await this.call<string>('GetAnchorMode');
+    if (res === 'bottom' || res === 'up') return 'bottom';
+    if (res === 'center') return 'center';
+    return 'top';
+  }
+
+  async openStudio(section: StudioSection = 'preferences'): Promise<void> {
+    await this.call('OpenStudio', section);
+  }
+
+  async upsertCard(card: SearchCardDraft): Promise<CardNode | null> {
+    return this.call<CardNode>('UpsertCard', card);
+  }
+
+  onEvent<T = unknown>(name: string, cb: (payload: T) => void): () => void {
+    let disposed = false;
+    let unsub: (() => void) | null = null;
+
+    const unwrap = (ev: unknown): T => {
+      if (ev && typeof ev === 'object' && 'data' in ev) {
+        const d = (ev as { data?: unknown }).data;
+        if (Array.isArray(d) && d.length === 1) {
+          return d[0] as T;
+        }
+        return d as T;
+      }
+      return ev as T;
+    };
+
+    const globalWails = (
+      typeof window !== 'undefined'
+        ? (window as unknown as {
+            wails?: {
+              Events?: { On?: (n: string, fn: (ev: unknown) => void) => (() => void) | void };
+            };
+          }).wails
+        : undefined
+    )?.Events?.On;
+
+    if (typeof globalWails === 'function') {
+      const off = globalWails(name, (ev: unknown) => {
+        if (!disposed) cb(unwrap(ev));
+      });
+      if (typeof off === 'function') {
+        unsub = off;
+      }
+      return () => {
+        disposed = true;
+        unsub?.();
+      };
+    }
+
+    void this.getRuntime().then((rt) => {
+      if (disposed || !rt?.Events?.On) return;
+      const off = rt.Events.On(name, (ev) => {
+        if (!disposed) cb(unwrap(ev));
+      });
+      if (typeof off === 'function') {
+        unsub = off;
+      }
+    });
+
+    return () => {
+      disposed = true;
+      unsub?.();
+    };
   }
 
   async hideWindow(): Promise<void> {

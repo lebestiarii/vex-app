@@ -12,21 +12,16 @@
 - **Sandbox-Safe Tests**: Never bind loopback TCP ports in unit tests; use `http.RoundTripper`, `client.NewInProcessClient`, and `httptest.NewRecorder`.
 
 ## Standard Project & Feature Rhythm (Mandatory)
-Every new project, feature, or multi-step chat MUST follow `.agent/skills/after-action-review/SKILL.md` in this exact order:
+Every new project, feature, or multi-step chat MUST follow the global `phase-planning-and-aar` and `doc-and-skill-drift-sweep` rhythm (plus Vex-specific drift checks in `.agent/rules/vex-workflow.md`) in this exact order:
 
 1. **Plan & Scope First (Before Writing Code)**:
-   - Decompose work into **Phases → Stories** (`X.1`, `X.2`, …) with clear intent, file scope, and acceptance criteria.
-   - Output the **Phase Model, Context & Reasoning Table** (recommended model, reasoning level, task intensity, context footprint, and justification for choosing a strong vs. lighter model).
-   - Confirm git isolation: work on a local `feat/<topic>` branch (or a `git worktree` for parallel/high-risk phases). Keep `main` clean.
-   - **Pause** for user approval and optional model switching before starting implementation.
+   - Run Up-Front RCA (if bug/refactor), decompose into **Phases → Stories** (`X.1`, `X.2`, …) with `XS`–`XL` sizing (mandatory `XL` split), output the **Execution Topology, Model & Thinking-Level Plan**, confirm local `feat/<topic>` branch (or `git worktree`), and **pause** for user approval.
 2. **Execute & Verify**:
-   - Implement stories cleanly and run the Verification Commands below.
-   - Run the full **Documentation Drift Sweep** (`.agent/skills/doc-drift-sweep/SKILL.md`).
-3. **Walkthrough & After-Action Review (AAR)**:
-   - Deliver the structured **AAR** (gate results, changes by story with `file://` links, **what went well**, **what went poorly**, **skill/instruction add/improve/remove recommendations**, and **context/model handoff**: compact vs. new chat + next model).
-   - Provide a concrete **User Verification Walkthrough** and **pause for user approval** before any merge.
+   - Implement stories cleanly, run the Verification Commands below, and run `doc-and-skill-drift-sweep` (Diff Sweep mid-feature; Full 7-Point Sweep pre-merge).
+3. **Walkthrough & Tiered AAR**:
+   - Deliver **AAR-Lite** (intermediate phase) or **AAR-Full** (pre-merge/milestone) plus a concrete **User Verification Walkthrough**, and **pause for user approval** before any merge.
 4. **Post-Approval Merge & Hygiene**:
-   - Only after user approval: merge the worktree back into the feature branch (if used), merge the feature branch into `main` (never push unless explicitly asked), and list stale worktrees/branches recommended for pruning.
+   - Only after user approval: merge worktree → feature branch (if used) → `main` (never push unless explicitly asked), and list stale worktrees/branches for pruning (`git-branch-and-worktree-flow`).
 
 ## Verification Commands
 - **macOS (Homebrew paths for sandboxed agents)**:
