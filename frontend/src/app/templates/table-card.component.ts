@@ -14,8 +14,13 @@ import { BaseCardTemplate } from './base-card-template';
   template: `
     <div class="table-wrap">
       @if (columns().length > 0) {
-        <div class="table-scroll" role="region" [attr.aria-label]="node().title + ' table'">
-          <table class="data-table">
+        <div
+          class="table-scroll"
+          role="region"
+          tabindex="0"
+          [attr.aria-label]="node().title + ' table'"
+        >
+          <table class="data-table" [attr.data-cols]="columns().length">
             <thead>
               <tr>
                 @for (col of columns(); track col + $index) {
@@ -27,7 +32,12 @@ import { BaseCardTemplate } from './base-card-template';
               @for (row of rows(); track $index) {
                 <tr>
                   @for (cell of row; track $index) {
-                    <td [class.font-mono]="isMonoColumn($index)">{{ cell }}</td>
+                    <td
+                      [class.font-mono]="isMonoColumn($index)"
+                      [class.tabular-nums]="isMonoColumn($index)"
+                    >
+                      {{ cell }}
+                    </td>
                   }
                 </tr>
               }
@@ -36,25 +46,28 @@ import { BaseCardTemplate } from './base-card-template';
         </div>
 
         <div class="table-footer">
-          <span class="row-count font-mono">
-            {{ rows().length }} {{ rows().length === 1 ? 'row' : 'rows' }}
+          <span class="row-count font-mono tabular-nums">
+            {{ rows().length }} {{ rows().length === 1 ? 'row' : 'rows' }} · {{ columns().length }}
+            {{ columns().length === 1 ? 'col' : 'cols' }}
           </span>
           <div class="footer-actions">
             <button
               type="button"
               class="footer-btn"
+              [class.is-copied]="isCopied('csv')"
               (click)="copyCsv()"
               aria-label="Copy table as CSV"
             >
-              Copy CSV
+              {{ isCopied('csv') ? 'Copied ✓' : 'Copy CSV' }}
             </button>
             <button
               type="button"
               class="footer-btn"
+              [class.is-copied]="isCopied('md')"
               (click)="copyMarkdown()"
               aria-label="Copy table as Markdown"
             >
-              Copy MD
+              {{ isCopied('md') ? 'Copied ✓' : 'Copy MD' }}
             </button>
             @if (sourceUrl(); as src) {
               <button
@@ -87,8 +100,13 @@ import { BaseCardTemplate } from './base-card-template';
         overflow-x: auto;
         border-radius: 8px;
         border: 1px solid var(--border-divider);
-        background: var(--surface-l0);
+        background: var(--card-inner-surface);
+        scrollbar-width: thin;
         scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+      }
+      .table-scroll:focus-visible {
+        outline: 2px solid var(--focus-ring);
+        outline-offset: 2px;
       }
       .data-table {
         width: 100%;
@@ -107,8 +125,9 @@ import { BaseCardTemplate } from './base-card-template';
         text-transform: uppercase;
         letter-spacing: 0.04em;
         color: var(--text-muted);
-        background: var(--bg-subtle);
+        background: var(--card-inner-header-bg);
         border-bottom: 1px solid var(--border-divider);
+        box-shadow: 0 1px 0 var(--border-divider), 0 2px 6px rgba(0, 0, 0, 0.08);
         white-space: nowrap;
       }
       .data-table tbody td {
@@ -117,20 +136,30 @@ import { BaseCardTemplate } from './base-card-template';
         border-bottom: 1px solid var(--border-divider);
         line-height: 1.35;
         vertical-align: top;
+        overflow-wrap: break-word;
+        word-break: break-word;
+      }
+      .data-table[data-cols='4'] tbody td {
+        overflow-wrap: anywhere;
+      }
+      .data-table tbody tr:nth-child(even) td {
+        background: color-mix(in srgb, var(--card-inner-header-bg) 42%, transparent);
       }
       .data-table tbody tr:last-child td {
         border-bottom: 0;
       }
       .data-table tbody tr:hover td {
-        background: var(--surface-hover);
+        background: var(--card-inner-hover-bg);
       }
       .data-table tbody td.font-mono {
         font-size: 11.5px;
+        font-variant-numeric: tabular-nums;
       }
       .table-footer {
         display: flex;
         align-items: center;
         justify-content: space-between;
+        flex-wrap: wrap;
         gap: 8px;
       }
       .row-count {
@@ -147,7 +176,7 @@ import { BaseCardTemplate } from './base-card-template';
         padding: 2px 8px;
         border-radius: 6px;
         border: 1px solid var(--border-nested);
-        background: var(--bg-subtle);
+        background: var(--card-inner-surface);
         color: var(--text-secondary);
         font-size: 11px;
         font-weight: 600;
@@ -157,6 +186,12 @@ import { BaseCardTemplate } from './base-card-template';
         background: var(--chip-blue-bg);
         border-color: var(--chip-blue-border);
         color: var(--chip-blue-text);
+      }
+      .footer-btn.is-copied,
+      .footer-btn.is-copied:hover {
+        background: var(--chip-green-bg);
+        border-color: var(--chip-green-border);
+        color: var(--chip-green-text);
       }
       .empty-note {
         margin: 0;
@@ -211,10 +246,10 @@ export class TableCardComponent extends BaseCardTemplate<TableLayoutData> {
   }
 
   copyCsv(): void {
-    this.triggerCopy('CSV', this.toCsv());
+    this.triggerCopy('CSV', this.toCsv(), 'csv');
   }
 
   copyMarkdown(): void {
-    this.triggerCopy('Markdown', this.toMarkdown());
+    this.triggerCopy('Markdown', this.toMarkdown(), 'md');
   }
 }

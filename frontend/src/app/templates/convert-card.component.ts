@@ -13,30 +13,37 @@ import { BaseCardTemplate } from './base-card-template';
   template: `
     <div class="conv-wrap">
       <div class="conv-strip">
-        <span class="conv-input font-mono">{{ inputText() }}</span>
+        <span class="conv-input font-mono tabular-nums">{{ inputText() }}</span>
         <span class="conv-arrow" aria-hidden="true">⇄</span>
-        <span class="conv-output font-mono">{{ outputText() }}</span>
+        <span class="conv-output font-mono tabular-nums">{{ outputText() }}</span>
         <button
           type="button"
           class="copy-btn"
-          (click)="triggerCopy('Converted Value', outputText())"
+          [class.is-copied]="isCopied('converted')"
+          (click)="triggerCopy('Converted Value', outputText(), 'converted')"
           [attr.aria-label]="'Copy ' + outputText()"
         >
-          Copy
+          {{ isCopied('converted') ? 'Copied ✓' : 'Copy' }}
         </button>
       </div>
 
       @if (equivalents().length > 0) {
         <div class="equiv-row">
           @for (eq of equivalents(); track eq.label + eq.value + $index) {
+            @let equivKey = equivFeedbackKey($index);
+            @let equivCopied = isCopied(equivKey);
             <button
               type="button"
               class="equiv-chip"
-              (click)="triggerCopy(eq.label, eq.value)"
+              [class.is-copied]="equivCopied"
+              (click)="triggerCopy(eq.label, eq.value, equivKey)"
               [attr.aria-label]="'Copy ' + eq.label + ' ' + eq.value"
             >
               <span class="eq-label">{{ eq.label }}</span>
-              <span class="eq-val font-mono">{{ eq.value }}</span>
+              <span class="eq-val font-mono tabular-nums">{{ eq.value }}</span>
+              @if (equivCopied) {
+                <span class="eq-copied" aria-hidden="true">✓</span>
+              }
             </button>
           }
         </div>
@@ -45,6 +52,11 @@ import { BaseCardTemplate } from './base-card-template';
   `,
   styles: [
     `
+      :host {
+        display: block;
+        width: 100%;
+        container-type: inline-size;
+      }
       .conv-wrap {
         display: flex;
         flex-direction: column;
@@ -64,6 +76,8 @@ import { BaseCardTemplate } from './base-card-template';
         font-size: 13px;
         font-weight: 600;
         color: var(--text-secondary);
+        min-width: 0;
+        overflow-wrap: anywhere;
       }
       .conv-arrow {
         color: var(--accent);
@@ -84,16 +98,28 @@ import { BaseCardTemplate } from './base-card-template';
         padding: 3px 10px;
         border-radius: 7px;
         border: 1px solid var(--border-nested);
-        background: var(--surface-l0);
+        background: var(--card-inner-surface);
         color: var(--text-primary);
         font-size: 11.5px;
         font-weight: 600;
         cursor: pointer;
         flex-shrink: 0;
+        white-space: nowrap;
+        transition:
+          background-color 0.14s ease,
+          border-color 0.14s ease,
+          color 0.14s ease;
       }
       .copy-btn:hover {
-        border-color: var(--accent);
-        color: var(--accent);
+        border-color: var(--chip-blue-border);
+        background: var(--card-inner-hover-bg);
+        color: var(--chip-blue-text);
+      }
+      .copy-btn.is-copied,
+      .copy-btn.is-copied:hover {
+        border-color: var(--chip-green-border);
+        background: var(--chip-green-bg);
+        color: var(--chip-green-text);
       }
       .equiv-row {
         display: flex;
@@ -107,13 +133,23 @@ import { BaseCardTemplate } from './base-card-template';
         padding: 4px 8px;
         border-radius: 7px;
         border: 1px solid var(--border-nested);
-        background: var(--bg-subtle);
+        background: var(--card-inner-surface);
         font-size: 11.5px;
         cursor: pointer;
+        transition:
+          background-color 0.14s ease,
+          border-color 0.14s ease,
+          color 0.14s ease;
       }
       .equiv-chip:hover {
         border-color: var(--chip-blue-border);
         background: var(--chip-blue-bg);
+      }
+      .equiv-chip.is-copied,
+      .equiv-chip.is-copied:hover {
+        border-color: var(--chip-green-border);
+        background: var(--chip-green-bg);
+        color: var(--chip-green-text);
       }
       .eq-label {
         color: var(--text-muted);
@@ -121,6 +157,27 @@ import { BaseCardTemplate } from './base-card-template';
       .eq-val {
         font-weight: 600;
         color: var(--text-primary);
+      }
+      .equiv-chip.is-copied .eq-label,
+      .equiv-chip.is-copied .eq-val {
+        color: var(--chip-green-text);
+      }
+      .eq-copied {
+        font-weight: 700;
+        color: var(--chip-green-text);
+      }
+      @container (max-width: 340px) {
+        .conv-strip {
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 6px 8px;
+        }
+        .conv-output {
+          flex: 1 1 120px;
+        }
+        .copy-btn {
+          margin-inline-start: auto;
+        }
       }
     `,
   ],
@@ -132,4 +189,8 @@ export class ConvertCardComponent extends BaseCardTemplate<ConvertLayoutData> {
     const raw = this.node().data?.equivalents;
     return Array.isArray(raw) ? raw : [];
   });
+
+  equivFeedbackKey(index: number): string {
+    return `equiv-${index}`;
+  }
 }

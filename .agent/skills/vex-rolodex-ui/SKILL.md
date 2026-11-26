@@ -58,30 +58,35 @@ Vex renders two distinct desktop windows from the same Angular 22 bundle and Go/
 
 ## 4. Non-Negotiable Card Geometry & 9 Canonical Layouts
 - **Light & Dark Mode:** `[data-theme="light"]` / `[data-theme="dark"]` (`<meta name="color-scheme" content="light dark">`).
-- **Zero Accordion Tree Lines:** Never render `border-left` rails or indentation. Nested children span **100% width** in `.nested-stack` (`gap: 8px`), communicating depth `0 → 1 → 2` strictly via alternating inset surfaces (`--surface-l0`, `--surface-l1`, `--surface-l2`) and 1px borders.
-- **Shell Controls (`RolodexCardShellComponent`):**
+- **Zero Accordion Tree Lines & Depth-Aware Inner Surfaces:** Never render `border-left` rails or indentation. Nested children span **100% width** in `.nested-stack` (`gap: 8px`), communicating depth `0 → 1 → 2` strictly via alternating inset surfaces (`--surface-l0`, `--surface-l1`, `--surface-l2`) and depth-aware `--card-inner-surface` (`L0`/`L2` → `--surface-l1`; `L1` → `--surface-l0`) plus `--card-inner-header-bg`, `--card-inner-hover-bg`, `--tile-neutral-*`, and `.tabular-nums` (`frontend/src/styles.css`).
+- **Shell Controls (`RolodexCardShellComponent`) & Shared Feedback (`BaseCardTemplate<T>`):**
+  - **Leaf Container Query Slot**: `.leaf-slot` sets `container-type: inline-size` so every template adapts cleanly across `460–620px` and nested depths.
+  - **Group Child Count**: `group` cards with resolved children render `.group-count-pill` next to the chevron.
+  - **Inline Copy Feedback**: `BaseCardTemplate.isCopied(key)` + `triggerCopy(label, value, feedbackKey?)` provides `1400ms` inline `Copied ✓` (`.is-copied` green tokens) with `DestroyRef` timer cleanup while keeping `aria-label` intact.
   - **Pin (subdued line-art SVG)**: Level 0 only (max 3 pins); muted outline when unpinned, `--chip-blue-bg` / `--chip-blue-border` / `--chip-blue-text` pill highlight with subtle tint fill when pinned (including on `link` cards).
   - **Expand Chevron (`▸` / `▼`)**: Omit if the card has neither leaf body nor `children[]` (zero empty accordions).
   - **`link` Layout**: Omit chevron; whole card is clickable via a native `<button type="button">` with top-right `↗` and a sibling native Pin `<button type="button">` (zero nested interactive controls).
-- **9 Registered Layouts (`CardTemplateRegistry`, extending `BaseCardTemplate<T>`):**
-  1. `group` — Header-only container; renders only nested `children[]`.
-  2. `link` — Single-Button card (`↗`).
-  3. `action-list` — Full-width rows with stoplight badges and `flex-shrink: 0` action buttons so titles never wrap awkwardly.
-  4. `facts` — Optional `views[]` switcher + read-only 2-col grid; `[Copy]` rendered **only** when `fact.copyable === true`.
-  5. `segments` — Equal-width Blue/Amber/Green token tiles + 1–2 sentence explanation + nested children.
-  6. `steps` — N-column visual timeline + summary + bullets.
-  7. `convert` — `Input ⇄ Output` strip + `[Copy]` + clickable equivalent pills.
-  8. `table` — Sticky header (2–4 cols, ≤8 visible rows), optional mono columns, `[Copy CSV]` / `[Copy MD]`.
-  9. `snippet` — Compact inline `{{var}}` inputs + monospace block + 1-click `[Copy]`.
+- **9 Registered Layouts (`CardTemplateRegistry`, extending `BaseCardTemplate<T>` — see `docs/TEMPLATE_BLUEPRINTS.md` for full wireframes & schema maps):**
+  1. `group` — Header-only container with `.group-count-pill`; renders only nested `children[]`.
+  2. `link` — Single-Button card (`↗`); fallback `button.link-fallback-btn` displays extracted hostname chip + truncated URL + full URL tooltip.
+  3. `action-list` — Full-width `--card-inner-surface` rows with stoplight badges, `@container (max-width: 359px)` vertical stack, crisp hover contrast (no `filter:brightness`), and inline `Copied ✓`.
+  4. `facts` — Optional WAI-ARIA `views[]` tab switcher (`ArrowLeft`/`ArrowRight`/`Home`/`End`, `role="tabpanel"`) + read-only 2-col grid (1-col at `≤320px`, `.is-wide` auto-span for `>36` chars or multiline); `[Copy]` with inline `Copied ✓` rendered **only** when `fact.copyable === true`.
+  5. `segments` — Equal-width Blue/Amber/Green/Neutral click-to-copy `<button>` tiles inside `role="group"` (`@container` 2-col wrap `≤370px`, inline `.seg-copied-badge`) + explanation below 1px divider + nested children.
+  6. `steps` — N-step timeline (`--card-inner-surface`, completed `✓` + `.visually-hidden`, active accent ring, automatic `.is-vertical` stepper when `>4` steps or `≤340px`) + summary + bullets.
+  7. `convert` — `Input ⇄ Output` strip (`@container` wrap `≤340px`) + `[Copy]` + clickable equivalent pills with inline `Copied ✓`.
+  8. `table` — Keyboard-scrollable (`tabindex="0"`) sticky header (`--card-inner-header-bg`, 2–4 cols, ≤8 visible rows), optional mono/tabular-nums columns, `R rows · C cols` footer, and `[Copy CSV]` / `[Copy MD]` with inline `Copied ✓`.
+  9. `snippet` — Compact inline `{{var}}` inputs (`:focus-visible`) + live `.var-token.is-filled`/`.is-empty` highlighted scrollable monospace block (`exact .code-pre.textContent`) + dirty-only `[Reset]` + 1-click `[Copy]` with inline `Copied ✓`.
 - **Empty State:** Pinned (max 3) + Recent (max 6 via `listRecentCards()`); record usage via `recordCardUsed(id)` on expand, open, or copy.
 
 ---
 
 ## 5. Accessibility, Tab Order, Spacebar Toggle & Reverse Tab
-- **Semantic HTML Only:** All interactive controls use native `<input>`, `<button type="button">`, or `<a>` with **zero positive `tabindex`** values and high-contrast `:focus-visible` rings in both Light and Dark mode.
+- **Semantic HTML Only:** All interactive controls use native `<input>`, `<button type="button">`, or `<a>` with **zero positive `tabindex`** values, zero `outline: none` on inputs, and high-contrast `:focus-visible` rings in both Light and Dark mode.
 - **ARIA & Live Regions:**
   - Collapsible card headers: `aria-expanded` + `aria-controls`.
   - Toggle buttons (`☕`, scope pills): `aria-pressed`.
+  - `facts` views switcher: WAI-ARIA `role="tablist"` / `role="tab"` (roving `tabindex`, `ArrowLeft`/`ArrowRight`/`Home`/`End`) + `role="tabpanel"`.
+  - `table` scroll viewport: `role="region"` + `tabindex="0"` for keyboard scrolling.
   - Result count and toast announcements: `aria-live="polite"`.
 - **Logical Tab Order & Reverse Tab (`Shift+Tab`):**
   - `Search Input` → `[✕]` (when visible) → `[☕]` → `[⚙]` → `Scope Pills` (when visible) → `Card #1 Header` → (expanded card actions/children) → `Card #2 Header` → …
@@ -92,6 +97,6 @@ Vex renders two distinct desktop windows from the same Angular 22 bundle and Go/
 ---
 
 ## 6. Angular 22 & Verification Commands
-- Standalone components, `ChangeDetectionStrategy.OnPush`, Signals, `linkedSignal`, explicit `[ngModel]` + `(ngModelChange)`.
+- Standalone components, `ChangeDetectionStrategy.OnPush`, Signals, `linkedSignal`, explicit `[ngModel]` + `(ngModelChange)` (offline Vitest suite: 55 tests across 8 spec files).
 - **macOS:** `cd frontend && /opt/homebrew/Cellar/deno/2.9.8/bin/deno task typecheck && /opt/homebrew/Cellar/deno/2.9.8/bin/deno task test && /opt/homebrew/Cellar/deno/2.9.8/bin/deno task build`
 - **Windows:** `cd frontend; deno task typecheck; deno task test; deno task build`

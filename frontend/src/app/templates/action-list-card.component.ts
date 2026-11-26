@@ -14,7 +14,7 @@ import { BaseCardTemplate } from './base-card-template';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="action-list" role="list">
-      @for (row of rows(); track row.primary + $index) {
+      @for (row of rows(); track row.primary + $index; let rowIdx = $index) {
         <div class="action-row" role="listitem">
           <div class="row-identity">
             <div class="row-headline">
@@ -26,7 +26,11 @@ import { BaseCardTemplate } from './base-card-template';
                   {{ badge.label }}
                 </span>
               }
-              <span class="row-primary" [class.font-mono]="row.mono">{{ row.primary }}</span>
+              <span
+                class="row-primary"
+                [class.font-mono]="row.mono"
+                [class.tabular-nums]="row.mono"
+              >{{ row.primary }}</span>
             </div>
             @if (row.subtitle) {
               <div class="row-subtitle">{{ row.subtitle }}</div>
@@ -34,19 +38,23 @@ import { BaseCardTemplate } from './base-card-template';
           </div>
 
           <div class="row-actions">
-            @for (act of row.actions; track act.label + act.value + $index) {
+            @for (act of row.actions; track act.label + act.value + $index; let actIdx = $index) {
+              @let feedbackKey = actionFeedbackKey(rowIdx, actIdx);
+              @let copied = act.type === 'copy' && isCopied(feedbackKey);
               <button
                 type="button"
                 class="row-action-btn"
                 [attr.data-tone]="act.tone || 'neutral'"
                 [class.has-dot]="!!act.dot"
-                (click)="runRowAction(row, act)"
+                [class.is-copied]="copied"
+                (click)="runRowAction(row, act, feedbackKey)"
                 [attr.aria-label]="actionAriaLabel(row, act)"
+                [attr.title]="act.value"
               >
-                @if (act.dot) {
+                @if (act.dot && !copied) {
                   <span class="stoplight-dot" [attr.data-dot]="act.dot" aria-hidden="true"></span>
                 }
-                <span>{{ act.label }}</span>
+                <span>{{ copied ? 'Copied ✓' : act.label }}</span>
                 @if (act.type === 'open_url' && !act.label.includes('↗')) {
                   <span class="open-glyph" aria-hidden="true">↗</span>
                 }
@@ -62,6 +70,11 @@ import { BaseCardTemplate } from './base-card-template';
   `,
   styles: [
     `
+      :host {
+        display: block;
+        width: 100%;
+        container-type: inline-size;
+      }
       .action-list {
         display: flex;
         flex-direction: column;
@@ -76,7 +89,12 @@ import { BaseCardTemplate } from './base-card-template';
         padding: 8px 10px;
         border-radius: 8px;
         border: 1px solid var(--border-divider);
-        background: var(--surface-l0);
+        background: var(--card-inner-surface);
+        transition: background-color 0.14s ease, border-color 0.14s ease;
+      }
+      .action-row:hover {
+        background: var(--card-inner-hover-bg);
+        border-color: var(--floating-pill-border);
       }
       /* Give primary text enough flex-basis so titles never crush into narrow vertical slivers next to pills */
       .row-identity {
@@ -170,7 +188,11 @@ import { BaseCardTemplate } from './base-card-template';
         font-weight: 600;
         cursor: pointer;
         white-space: nowrap;
-        transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease, filter 0.14s ease;
+        transition:
+          background-color 0.14s ease,
+          border-color 0.14s ease,
+          color 0.14s ease,
+          box-shadow 0.14s ease;
       }
       .row-action-btn.has-dot {
         border-radius: 999px;
@@ -181,8 +203,29 @@ import { BaseCardTemplate } from './base-card-template';
         border-color: var(--chip-blue-border);
         color: var(--chip-blue-text);
       }
-      .row-action-btn:not([data-tone='neutral']):hover {
-        filter: brightness(0.95);
+      .row-action-btn[data-tone='green']:hover {
+        border-color: var(--dot-green);
+        box-shadow: 0 0 0 1px var(--chip-green-border), 0 1px 4px rgba(16, 185, 129, 0.16);
+      }
+      .row-action-btn[data-tone='amber']:hover {
+        border-color: var(--dot-amber);
+        box-shadow: 0 0 0 1px var(--chip-amber-border), 0 1px 4px rgba(245, 158, 11, 0.16);
+      }
+      .row-action-btn[data-tone='red']:hover {
+        border-color: var(--dot-red);
+        box-shadow: 0 0 0 1px var(--chip-red-border), 0 1px 4px rgba(244, 63, 94, 0.16);
+      }
+      .row-action-btn[data-tone='blue']:hover {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 1px var(--chip-blue-border), 0 1px 4px rgba(59, 130, 246, 0.18);
+      }
+      .row-action-btn.is-copied,
+      .row-action-btn[data-tone].is-copied,
+      .row-action-btn[data-tone].is-copied:hover {
+        background: var(--chip-green-bg);
+        border-color: var(--chip-green-border);
+        color: var(--chip-green-text);
+        box-shadow: none;
       }
       .stoplight-dot {
         width: 6px;
@@ -208,6 +251,20 @@ import { BaseCardTemplate } from './base-card-template';
         font-size: 12px;
         color: var(--text-muted);
       }
+      @container (max-width: 359px) {
+        .action-row {
+          flex-direction: column;
+          align-items: stretch;
+        }
+        .row-identity {
+          flex: none;
+          min-width: 0;
+        }
+        .row-actions {
+          margin-inline-start: 0;
+          justify-content: flex-start;
+        }
+      }
     `,
   ],
 })
@@ -217,13 +274,17 @@ export class ActionListCardComponent extends BaseCardTemplate<ActionListLayoutDa
     return Array.isArray(raw) ? raw : [];
   });
 
-  runRowAction(row: ActionListRow, act: RowAction): void {
+  actionFeedbackKey(rowIndex: number, actIndex: number): string {
+    return `act-${rowIndex}-${actIndex}`;
+  }
+
+  runRowAction(row: ActionListRow, act: RowAction, feedbackKey: string): void {
     if (act.type === 'open_url') {
       this.openExternal(act.value);
       return;
     }
     const label = row.badge?.label ? `${row.badge.label} ${act.label}` : act.label;
-    this.triggerCopy(label, act.value);
+    this.triggerCopy(label, act.value, feedbackKey);
   }
 
   actionAriaLabel(row: ActionListRow, act: RowAction): string {

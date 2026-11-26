@@ -15,6 +15,9 @@
     --surface-l2: #ffffff;
     --surface-hover: #f3f4f6;
     --bg-subtle: #f3f4f6;
+    --card-inner-surface: var(--surface-l1);
+    --card-inner-header-bg: #eef0f4;
+    --card-inner-hover-bg: #edf1f7;
 
     --border-l0: #e4e7ec;
     --border-nested: #e4e7ec;
@@ -73,6 +76,11 @@
     --tile-green-val: #047857;
     --tile-green-role: #059669;
 
+    --tile-neutral-bg: #f3f4f6;
+    --tile-neutral-border: #d8dee9;
+    --tile-neutral-val: #111827;
+    --tile-neutral-role: #6b7280;
+
     --focus-ring: #2563eb;
     --glow-border: rgba(37, 99, 235, 0.52);
     --glow-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14), 0 6px 20px rgba(37, 99, 235, 0.14);
@@ -99,6 +107,9 @@
     --surface-l2: #18181b;
     --surface-hover: #27272a;
     --bg-subtle: #27272a;
+    --card-inner-surface: var(--surface-l1);
+    --card-inner-header-bg: #27272c;
+    --card-inner-hover-bg: #2c2c32;
 
     --border-l0: #27272a;
     --border-nested: #2e2e33;
@@ -154,6 +165,11 @@
     --tile-green-border: rgba(52, 211, 153, 0.3);
     --tile-green-val: #6ee7b7;
     --tile-green-role: #34d399;
+
+    --tile-neutral-bg: rgba(161, 161, 170, 0.12);
+    --tile-neutral-border: rgba(161, 161, 170, 0.28);
+    --tile-neutral-val: #f4f4f5;
+    --tile-neutral-role: #a1a1aa;
 
     --focus-ring: #60a5fa;
     --glow-border: rgba(96, 165, 250, 0.62);
@@ -220,6 +236,10 @@
 
   .font-mono {
     font-family: var(--font-mono);
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
   }
 }
 

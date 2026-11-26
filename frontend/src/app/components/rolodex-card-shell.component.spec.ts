@@ -398,4 +398,74 @@ describe('RolodexCardShellComponent', () => {
     expect(trigger.getAttribute('aria-expanded')).toBe('false');
     expect(document.activeElement).toBe(trigger);
   });
+
+  it('shows subtle group child count badge, link domain tooltip, and renders link fallback body when children exist', async () => {
+    const groupNode: CardNode = {
+      id: 'grp-count',
+      layout: 'group',
+      icon: '📦',
+      title: '40ft High Cube',
+      chips: [],
+      data: {},
+      children: [
+        {
+          id: 'child-1',
+          layout: 'link',
+          icon: '🔗',
+          title: 'Spec Sheet',
+          chips: [],
+          data: { url: 'https://www.example.com/spec' },
+        },
+        {
+          id: 'child-2',
+          layout: 'facts',
+          icon: '📐',
+          title: 'Dimensions',
+          chips: [],
+          data: { facts: [{ label: 'Length', value: '12.03 m' }] },
+        },
+      ],
+    };
+
+    const gFix = await renderShell(groupNode, 0);
+    expect(gFix.nativeElement.querySelector('.group-count-pill')?.textContent?.trim()).toBe('2');
+
+    TestBed.resetTestingModule();
+    const linkWithChild: CardNode = {
+      id: 'lnk-parent',
+      layout: 'link',
+      icon: '🌐',
+      title: 'Carrier Portal',
+      defaultExpanded: true,
+      chips: [],
+      data: { url: 'https://portal.example.org/track' },
+      children: [
+        {
+          id: 'lnk-sub',
+          layout: 'facts',
+          icon: '📄',
+          title: 'Credentials Note',
+          chips: [],
+          data: { facts: [{ label: 'SSO', value: 'Okta' }] },
+        },
+      ],
+    };
+
+    const lFix = await renderShell(linkWithChild, 0);
+    expect(lFix.nativeElement.querySelector('button.link-fallback-btn')).not.toBeNull();
+    expect(lFix.nativeElement.textContent).toContain('Credentials Note');
+
+    TestBed.resetTestingModule();
+    const standaloneLink: CardNode = {
+      id: 'lnk-only',
+      layout: 'link',
+      icon: '🌐',
+      title: 'ACE Portal',
+      chips: [],
+      data: { url: 'https://www.ace.cbp.dhs.gov/login' },
+    };
+    const sFix = await renderShell(standaloneLink, 1);
+    const btn = sFix.nativeElement.querySelector('button.single-link-card') as HTMLButtonElement;
+    expect(btn.getAttribute('title')).toContain('ace.cbp.dhs.gov');
+  });
 });

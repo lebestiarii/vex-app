@@ -21,7 +21,7 @@ Classify every field before mapping it:
 - **Zero Aliases:** Legacy names (`location`, `server-matrix`, `website-link`, `pattern-breakdown`, `conversion`, `kv-grid`, `container-blueprint`, `dictionary-guide`, `branch-contact`, `env-bookmarks`, `branch-gateway`, `reference-decoder`, `shortcut`, `knowledge`, `command`, `metric-card`) and alias fields (`servers`, `qaUrl`, `prodUrl`, `timezone`) are rejected.
 
 ## 2. The 9 Generic Layouts (Exact Zero-Alias Contracts)
-All cards are stored **flat** in `ModuleManifest.cards[]`. Use `"parentEntityKey": "<key>"` to nest a card under any parent across modules (max resolved depth: 2).
+All cards are stored **flat** in `ModuleManifest.cards[]`. Use `"parentEntityKey": "<key>"` to nest a card under any parent across modules (max resolved depth: 2). See [`docs/TEMPLATE_BLUEPRINTS.md`](../../docs/TEMPLATE_BLUEPRINTS.md) for annotated visual wireframes, Mermaid schema-to-UI mapping diagrams, FTS `SearchableBody()` indexing tables, and Go-validated copy-paste JSON examples (`internal/models/blueprint_docs_test.go`).
 
 | Layout (`layout`) | Choose When the User Wants To... | Strict `data` Contract |
 | :--- | :--- | :--- |
@@ -29,7 +29,7 @@ All cards are stored **flat** in `ModuleManifest.cards[]`. Use `"parentEntityKey
 | `link` | Click once to open 1 URL (`↗`, no chevron) | `{ url: string }` |
 | `action-list` | Pick among env hosts, multi-env portals, commands, or contacts | `{ rows: [{ badge?: { label, tone, dot? }, primary, mono?, subtitle?, actions: [{ label, type: "copy"\|"open_url", value, tone?, dot? }] }] }` |
 | `facts` | Scan structured key/value specs (with optional unit/variant switcher) | `{ summary?, facts?: [{ label, value, mono?, copyable? }], views?: [{ label, facts: [...] }] }` |
-| `segments` | Decode parts of a structured ID / code | `{ segments: [{ value, role, meaning, tone: "blue"\|"amber"\|"green" }], explanation }` |
+| `segments` | Decode parts of a structured ID / code | `{ segments: [{ value, role, meaning, tone: "blue"\|"amber"\|"green"\|"neutral" }], explanation }` |
 | `steps` | Follow a numbered lifecycle, SOP, or checklist | `{ steps: [{ label, caption? }], activeStep?: number, summary, bullets?: string[] }` |
 | `convert` | View & copy an `Input ⇄ Output` calculation | `{ input, output, equivalents?: [{ label, value }] }` |
 | `table` | Compare 2–4 columns across ≤8 rows & export CSV/MD | `{ columns: string[], rows: string[][], monoColumns?: number[], sourceUrl? }` |

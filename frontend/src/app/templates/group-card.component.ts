@@ -5,7 +5,8 @@ import { BaseCardTemplate } from './base-card-template';
 /**
  * GroupCardComponent (`group`):
  * Strictly header-only container; renders zero leaf body.
- * Nested children are stacked full-width by RolodexCardShellComponent.
+ * RolodexCardShellComponent renders the child-count badge (`.group-count-pill`)
+ * and stacks flat-on-disk `parentEntityKey` children full-width.
  */
 @Component({
   selector: 'app-group-card',

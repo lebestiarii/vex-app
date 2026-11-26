@@ -32,8 +32,11 @@ function hasRenderableLayoutBody(node: CardNode<any>): boolean {
   const data = node.data ?? {};
   switch (node.layout) {
     case 'group':
-    case 'link':
       return false;
+    case 'link': {
+      const d = data as LinkLayoutData;
+      return Boolean(d.url?.trim());
+    }
     case 'action-list': {
       const d = data as ActionListLayoutData;
       return Array.isArray(d.rows) && d.rows.length > 0;
@@ -103,6 +106,7 @@ function hasRenderableLayoutBody(node: CardNode<any>): boolean {
                 [class.title-l0]="depth() === 0"
                 [class.title-nested]="depth() > 0"
                 [attr.aria-label]="'Open ' + activeNode().title"
+                [attr.title]="singleLinkTooltip()"
                 (click)="openSingleLink(directUrl)"
               >
                 {{ activeNode().title }}
@@ -162,6 +166,7 @@ function hasRenderableLayoutBody(node: CardNode<any>): boolean {
           [class.selected]="selected()"
           (click)="openSingleLink(directUrl)"
           [attr.aria-label]="'Open ' + activeNode().title"
+          [attr.title]="singleLinkTooltip()"
         >
           <div class="header-row-1">
             <div class="identity">
@@ -261,6 +266,10 @@ function hasRenderableLayoutBody(node: CardNode<any>): boolean {
                 </button>
               }
 
+              @if (activeNode().layout === 'group' && nestedChildren().length > 0) {
+                <span class="group-count-pill font-mono" aria-hidden="true">{{ nestedChildren().length }}</span>
+              }
+
               @if (isExpandable()) {
                 <span class="chevron" [class.open]="effectiveExpanded()" aria-hidden="true">
                   <svg viewBox="0 0 12 12" class="chevron-svg">
@@ -358,6 +367,7 @@ function hasRenderableLayoutBody(node: CardNode<any>): boolean {
 
       /* Depth-driven alternating inset surfaces (NO left-rail lines) */
       .rolodex-card[data-depth='0'] {
+        --card-inner-surface: var(--surface-l1);
         background: var(--surface-l0);
         border-color: var(--border-l0);
         border-radius: 12px;
@@ -383,6 +393,7 @@ function hasRenderableLayoutBody(node: CardNode<any>): boolean {
       }
 
       .rolodex-card[data-depth='1'] {
+        --card-inner-surface: var(--surface-l0);
         background: var(--surface-l1);
         border-color: var(--border-nested);
         border-radius: 10px;
@@ -395,6 +406,7 @@ function hasRenderableLayoutBody(node: CardNode<any>): boolean {
       }
 
       .rolodex-card[data-depth='2'] {
+        --card-inner-surface: var(--surface-l1);
         background: var(--surface-l2);
         border-color: var(--border-nested);
         border-radius: 10px;
@@ -581,6 +593,22 @@ function hasRenderableLayoutBody(node: CardNode<any>): boolean {
         opacity: 0.82;
       }
 
+      .group-count-pill {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-inline-size: 20px;
+        padding: 1px 6px;
+        border-radius: 999px;
+        border: 1px solid var(--chip-neutral-border);
+        background: var(--chip-neutral-bg);
+        color: var(--text-muted);
+        font-size: 10.5px;
+        font-weight: 700;
+        line-height: 1.3;
+        font-variant-numeric: tabular-nums;
+      }
+
       .chevron {
         display: inline-flex;
         align-items: center;
@@ -605,11 +633,22 @@ function hasRenderableLayoutBody(node: CardNode<any>): boolean {
         color: var(--accent);
         font-size: 14px;
         font-weight: 700;
+        transition: transform 150ms cubic-bezier(0.22, 1.3, 0.36, 1);
+      }
+
+      .single-link-card:hover .external-arrow,
+      .single-link-card:focus-within .external-arrow {
+        transform: translate(1.5px, -1.5px);
       }
 
       @media (prefers-reduced-motion: reduce) {
-        .chevron {
+        .chevron,
+        .external-arrow {
           transition: none;
+        }
+        .single-link-card:hover .external-arrow,
+        .single-link-card:focus-within .external-arrow {
+          transform: none;
         }
       }
 
@@ -669,6 +708,7 @@ function hasRenderableLayoutBody(node: CardNode<any>): boolean {
         font-family: var(--font-mono);
         font-size: 11.5px;
         letter-spacing: 0.01em;
+        font-variant-numeric: tabular-nums;
       }
 
       .glance-chip:has(.chip-dot) {
@@ -750,6 +790,11 @@ function hasRenderableLayoutBody(node: CardNode<any>): boolean {
         }
       }
 
+      .leaf-slot {
+        container-type: inline-size;
+        width: 100%;
+      }
+
       .nested-stack {
         display: flex;
         flex-direction: column;
@@ -777,11 +822,12 @@ function hasRenderableLayoutBody(node: CardNode<any>): boolean {
         font-size: 11.5px;
         font-weight: 700;
         cursor: pointer;
-        transition: filter 0.14s ease;
+        transition: background-color 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
       }
 
       .live-fetch-btn:hover:not(:disabled) {
-        filter: brightness(0.97);
+        border-color: var(--accent);
+        box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.14);
       }
 
       .live-fetch-btn:disabled {
@@ -898,6 +944,17 @@ export class RolodexCardShellComponent {
     if (this.nestedChildren().length > 0) return null;
     const url = ((n.data ?? {}) as LinkLayoutData).url?.trim();
     return url ? url : null;
+  });
+
+  readonly singleLinkTooltip = computed<string>(() => {
+    const url = this.singleLinkUrl();
+    if (!url) return '';
+    try {
+      const host = new URL(url).hostname.replace(/^www\./, '');
+      return host ? `Open ${host} (${url})` : url;
+    } catch {
+      return url;
+    }
   });
 
   readonly showLeafBody = computed(() => hasRenderableLayoutBody(this.activeNode()));

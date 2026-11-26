@@ -2,7 +2,7 @@
 
 **Vex** is a desktop-first, platform-agnostic, local-first knowledge Rolodex, configurable pattern decoder, and MCP hub built with **Go + Wails v3** and **Angular 22 (Standalone Components + Signals + Zoneless)**.
 
-> **Documentation**: See **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** for system architecture, **[docs/TEMPLATE_BLUEPRINTS.md](docs/TEMPLATE_BLUEPRINTS.md)** for layout blueprints & JSON examples of all 9 pure layouts, and **[TODO.md](TODO.md)** for the phased roadmap.
+> **Documentation**: See **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** for system architecture, **[docs/TEMPLATE_BLUEPRINTS.md](docs/TEMPLATE_BLUEPRINTS.md)** for visual wireframes, Mermaid schema-to-UI mapping diagrams, FTS/validator reference tables & Go-validated JSON examples of all 9 pure layouts, and **[TODO.md](TODO.md)** for the phased roadmap.
 
 Press your global shortcut (`Ctrl+Shift+B` by default) or click the tray icon to open the **Vex Full-Width Stacked Card Rolodex** (Light & Dark mode) — search gateways, air carrier prefixes, ocean SCACs, ISO containers, unit conversions, action lists, tables, snippets, and live-decoded reference numbers with full-width nested cards up to 2 levels deep.
 
@@ -17,16 +17,16 @@ Press your global shortcut (`Ctrl+Shift+B` by default) or click the tray icon to
   - **Native "Vex Studio" Window (`/?window=studio`)**: Single-instance native OS window (`920×680`, min `720×540`, standard OS title bar, taskbar/`Alt+Tab`/`Cmd+Tab` visible, stays open on blur, opens front-and-center on the active monitor) housing **Modules & MCP**, **Pattern Rules**, **Create / Author** (cards, modules, patterns), and **Preferences**, syncing changes live to the Search HUD via Wails v3 events.
   - **Position-Aware Anchoring**: Automatically anchors top-down from top menu bar / global hotkey (`data-anchor="top"`) or bottom-up from bottom taskbar tray (`data-anchor="bottom"`) with configurable `bottomCascadeDirection` (`"up"` vs `"down"`). Inside any expanded card (`L0 → L1 → L2`), content always unfolds top-to-bottom.
   - **Zero accordion tree lines & Full Keyboard Accessibility**: Nested child cards span **100% width** (`gap: 8px`) via alternating inset surfaces (L0 → L1 → L2). Semantic HTML only (zero positive `tabindex`, zero nested interactive controls, `aria-expanded`/`aria-controls`/`aria-pressed`/`aria-live="polite"`), logical `Tab` & circular `Shift+Tab` traversal, `Space` expand/collapse retaining focus on card headers, `Ctrl+Shift+P` Stay Awake toggle, `ArrowDown`/`ArrowUp`/`Enter`, and two-stage `Escape`.
-  - **9 Pure Generic Nestable Layouts** (strict zero-alias `layout` field):
-    1. `group` — Header-only container expanding directly into full-width nested child cards.
-    2. `link` — Single-Button clickable launch card with top-right `↗` and no chevron.
-    3. `action-list` — Compact rows with optional stoplight badge, primary text (optional mono), subtitle, and 1–3 `copy` / `open_url` buttons.
-    4. `facts` — Optional summary, optional segmented `views[]` switcher (e.g. Metric / Imperial), and read-only `Label / Value` grid (`[Copy]` rendered only when `copyable: true`).
-    5. `segments` — 2–4 equal-width Blue/Amber/Green click-to-copy token tiles + plain-English explanation + full-width nested entity cards.
-    6. `steps` — N-step visual timeline + summary + optional bullets.
-    7. `convert` — Compact `Input ⇄ Output` strip with 1-click `[Copy]` and clickable equivalent pills.
-    8. `table` — Sticky header (2–4 cols, max 8 visible rows), optional mono columns, `[Copy CSV]` and `[Copy MD]` footer buttons.
-    9. `snippet` — Optional compact inline `{{var}}` inputs live-interpolated into a monospace block + 1-click `[Copy]`.
+  - **9 Pure Generic Nestable Layouts** (strict zero-alias `layout` field, depth-aware inner surfaces, `@container` responsiveness, `1400ms` inline `Copied ✓` feedback):
+    1. `group` — Header-only container with child-count pill expanding directly into full-width nested child cards.
+    2. `link` — Single-Button clickable launch card with top-right `↗` and no chevron (fallback shows hostname chip + URL tooltip).
+    3. `action-list` — Compact rows with optional stoplight badge, primary text (optional mono), subtitle, narrow `@container` stack, and 1–3 `copy` / `open_url` buttons with inline `Copied ✓`.
+    4. `facts` — Optional summary, WAI-ARIA `views[]` tab switcher (e.g. Metric / Imperial), and read-only 2-col `Label / Value` grid (auto-wide long/multiline tiles; `[Copy]` rendered only when `copyable: true`).
+    5. `segments` — 2–4 equal-width Blue/Amber/Green/Neutral click-to-copy token tiles (`@container` 2-col wrap, inline `Copied ✓`) + plain-English explanation + full-width nested entity cards.
+    6. `steps` — N-step visual timeline (completed `✓`, active accent ring, automatic vertical stepper at `>4` steps or narrow widths) + summary + optional bullets.
+    7. `convert` — Compact `Input ⇄ Output` strip (`@container` wrap) with 1-click `[Copy]` and clickable equivalent pills with inline `Copied ✓`.
+    8. `table` — Keyboard-scrollable sticky header (2–4 cols, max 8 visible rows), optional mono columns, `R rows · C cols` summary, and `[Copy CSV]` / `[Copy MD]` buttons with inline `Copied ✓`.
+    9. `snippet` — Compact inline `{{var}}` inputs live-interpolated with filled/empty token highlighting into a scrollable monospace block + dirty-only `[Reset]` + 1-click `[Copy]`.
 - **100% Optional, Deletable Modules (`~/.vex/modules/`)**:
   - Zero hardcoded sample data in runtime code. All 5 packaged optional starter modules (**Air Carrier IATA Prefix Index**, **Ocean Carrier SCAC Index**, **ISO Container Sizes & Blueprints**, **Logistics Dictionary**, and **Reference Number Decoders**) live as flat-on-disk 9-layout JSON packs installable at onboarding or via **Vex Studio → Modules & MCP**.
   - Every installed module lives as an editable JSON file in `~/.vex/modules/<id>.json` that can be toggled, exported, updated via MCP, or deleted permanently (with live `fsnotify` hot-reload).
