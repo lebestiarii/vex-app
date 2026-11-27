@@ -11,7 +11,7 @@
 flowchart TD
     User["User (Hotkey Ctrl+Shift+B / System Tray)"] --> HUD["Search HUD Window (/)\nFrameless Transparent · Classic & Floating Deck\nPosition-Aware Anchoring · Full Keyboard A11y"]
     User --> Studio["Native Vex Studio Window (/?window=studio)\nModules & MCP · Pattern Rules · Create/Author · Preferences"]
-    HUD -->|"/wails/runtime.js\nVexBridgeService"| RPC["Wails v3 AppService\n(app_service.go + window_anchor.go)"]
+    HUD -->|"/wails/runtime.js\nVexBridgeService"| RPC["Wails v3 AppService\n(app_service.go · config.go · weather.go\nmodules_rpc.go · patterns_rpc.go · window_anchor.go)"]
     Studio -->|"/wails/runtime.js\nVexBridgeService"| RPC
     RPC -.->|"app.Event.Emit\nLive Prefs / Catalog / Anchor Sync"| HUD
     RPC -.->|"app.Event.Emit\nLive Section / Prefs Sync"| Studio
