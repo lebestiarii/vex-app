@@ -1,0 +1,50 @@
+# Plan Only — Per-Module SQLite Partitioning, Content-Hash Sync Skipping & Scale Benchmarks
+
+Follow `AGENTS.md`, `.agent/rules/vex-workflow.md`, `.agent/skills/after-action-review/SKILL.md`, and `.agent/skills/vex-architecture/SKILL.md`.
+**DO NOT write any production code yet.** Inspect the live repository first, produce a **Phases → Stories** plan on branch `feat/sqlite-module-partitioning`, and pause for my approval.
+
+## Step 1: Audit the Live Codebase First
+Inspect the current files on disk before designing:
+- `internal/indexer/store.go` (SQLite pragmas, `ReplaceSourceFile`, transaction boundaries, `PRAGMA user_version`, `SetMaxOpenConns(1)`)
+- `internal/indexer/modules.go` (how `CompileActiveModules` maps modules to `source_file`, how enable/disable/delete/upsert triggers re-indexing)
+- `internal/indexer/watcher.go` (how `fsnotify` handles rapid file saves and module reloads)
+- `internal/models/card.go` (`SearchableBody()` projection logic)
+
+Briefly summarize **current state vs. gaps** before presenting the plan.
+
+## Step 2: Scope (Storage Performance & Write Hygiene)
+
+### 1. Per-Module `source_file` Partitioning (`module://<id>`)
+- Replace monolithic `source_file = "module://compiled"` rebuilds with per-module partitioning (`source_file = "module://<id>"`).
+- Editing, toggling, installing, or deleting a single `~/.vex/modules/<id>.json` file must atomically replace or delete **only** that module's rows in `cards`, `cards_fts`, `entity_links`, and exact-token tables (if present) — without touching unrelated modules.
+
+### 2. Content-Hash Sync Skipping (`module_sync_state`)
+- Add an idempotent SQLite migration (incrementing live `PRAGMA user_version` cleanly in place) creating:
+  - `module_sync_state(source_file TEXT PRIMARY KEY, sha256 TEXT NOT NULL, mtime INTEGER NOT NULL, updated_at INTEGER NOT NULL)`.
+- On app startup and `fsnotify` reload bursts, hash each JSON module's bytes and skip SQLite re-indexing completely when `sha256` matches the stored state (while still pruning `source_file` entries for deleted or disabled modules).
+
+### 3. SQLite Durability & Atomic Batch Transactions
+- Configure safe, fast local-disk pragmas on `OpenStore`:
+  - `PRAGMA journal_mode = WAL`
+  - `PRAGMA synchronous = NORMAL`
+  - `PRAGMA foreign_keys = ON`
+  - `PRAGMA temp_store = MEMORY`
+- Wrap each module's delete + insert + FTS/link/token sync inside a single `BEGIN IMMEDIATE` transaction so interactive searches never observe half-indexed states, while respecting `SetMaxOpenConns(1)` cursor-close discipline.
+
+### 4. Strict Layout-Aware `SearchableBody()` Whitelist Audit
+- Audit `SearchCard.SearchableBody()` to ensure every active layout uses a strict per-layout field whitelist extracting only human-readable labels/values (excluding URLs, CSS tones, and structural JSON keys) to keep `cards_fts` compact and noise-free as the dataset grows past 2,500–25,000 cards.
+
+### 5. Realistic Scale & Performance Benchmarks (`indexer_bench_test.go`)
+- Add Go `-race` tests and benchmarks on a synthetic **2,500-card** and **10,000-card** multi-module dataset measuring and asserting:
+  - Cold-start unchanged-module skip time.
+  - Single 50-card module hot-reload time (constant time regardless of total database size).
+  - Interactive search latency (`Tier 1` exact and `Tier 2` FTS5) and zero cursor/lock errors.
+
+## Step 3: Required Plan Output
+1. **Current State vs. Gap Summary** (grounded in the inspected files).
+2. **Phases → Stories** with file scopes, schema impacts, and acceptance criteria (strictly acyclic Go packages, sandbox-safe tests, `--mcp-stdio` stdout clean).
+3. **Phase Model, Context & Reasoning Table**.
+4. **Git Isolation Recommendation** (`feat/sqlite-module-partitioning`).
+5. **Open Tradeoffs / Decisions** (max 3 concise questions).
+
+Pause after outputting the plan and wait for my approval.
