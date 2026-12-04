@@ -1,0 +1,50 @@
+# Plan Only — Flat-on-Disk Relational `entity_links` Enrichment, Tree Assembly & Search Deduplication
+
+Follow `AGENTS.md`, `.agent/rules/vex-workflow.md`, `.agent/skills/after-action-review/SKILL.md`, and `.agent/skills/vex-architecture/SKILL.md`.
+**DO NOT write any production code yet.** Inspect the live repository first, produce a **Phases → Stories** plan on branch `feat/relational-entity-links`, and pause for my approval.
+
+## Step 1: Audit the Live Codebase First
+Inspect the current files on disk before designing:
+- `internal/indexer/store.go` (current `PRAGMA user_version`, `entity_links` if present, `parent_entity_key`, `related_keys_json`, query-time child assembly, `SetMaxOpenConns(1)` cursor usage)
+- `internal/indexer/modules.go` (how `CardOverlay`, `ChildCards`, and `parentEntityKey` are currently compiled/merged)
+- `internal/models/card.go` (`SearchCard`, `CardNode`, `EntityKey`, `ParentEntityKey`, `RelatedKeys`, `SourceModuleID` if present)
+- `internal/search/service.go` (how matched cards and nested children are assembled and returned)
+
+Briefly summarize **current state vs. gaps** (including any redundant legacy overlay/nesting paths we can simplify or remove) before presenting the plan.
+
+## Step 2: Scope (Relational Enrichment & Zero-Noise Hierarchy)
+
+### 1. Normalized `entity_links` Edge Table
+- Keep JSON modules **flat on disk** and resolve hierarchy in SQLite.
+- Ensure (via idempotent migration incrementing live `PRAGMA user_version` if needed) a normalized edge table:
+  - `entity_links(source_card_id TEXT, target_entity_key TEXT, relation_type TEXT, sort_order INTEGER DEFAULT 0)`
+  - Indexed on `(target_entity_key, relation_type, sort_order)` and `(source_card_id)`.
+- Cleanly separate `child_of` (structural nesting via `parentEntityKey`) from `related_to` (associative 1-hop neighbors via `relatedKeys`).
+- Identify and simplify/remove any redundant legacy overlay merging code that duplicates `entity_links`.
+
+### 2. Bounded Batch Tree Assembly & Safety Guards
+- Assemble up to **2 nesting levels (`L0 → L1 → L2`)** at query time for the winning search results using **1 batched `IN (...)` query per hop** (strictly closing `sql.Rows` before issuing the next query to respect `SetMaxOpenConns(1)`).
+- Add an in-memory `visited` card-ID set per tree to guarantee zero infinite loops if two modules accidentally reference each other.
+- Sort resolved children deterministically (`sortOrder`, then layout priority, then title) and preserve `sourceModuleId` provenance on each child node so UI/MCP callers know which module enriched a parent card.
+
+### 3. Orphan Safety, `childOnly` Filtering & Search Deduplication (UX Focus)
+- **Graceful orphan handling:** If a parent module is disabled or deleted, child cards in another module referencing its `parentEntityKey` remain independently searchable at Level 0 by default rather than becoming unreachable.
+- **Optional `childOnly` / `hiddenFromRoot` flag:** Add an opt-in boolean on `SearchCard` (default `false`) for non-searchable child cards that should *only* appear nested under their parent. Exclude `childOnly: true` cards from `cards_fts` and root search queries so high-volume generic children (e.g., 200 `"EDI Servers"` child cards) never flood top-level search results.
+- **Parent/child deduplication & rollup:** If a query matches *both* a parent card (e.g., `loc:AMS`) and one of its nested children (`AMS EDI Servers`), deduplicate them so the child is **never** returned both nested inside its parent and again as a duplicate Level-0 result. Define and test clean, consistent behavior when a query matches *only* a child card.
+
+### 4. Verification Tests
+- Add Go `-race` tests covering:
+  - Cross-module `parentEntityKey` enrichment (`L0 → L1 → L2`), deterministic ordering, and `sourceModuleId` provenance.
+  - Cycle protection (`A → B → A` terminates cleanly with zero panic/hang).
+  - Orphan behavior when parent module is disabled.
+  - `childOnly: true` exclusion from root search while still rendering nested under its parent.
+  - Parent + child search deduplication (zero duplicate child cards at L0).
+
+## Step 3: Required Plan Output
+1. **Current State vs. Gap Summary** (grounded in the inspected files).
+2. **Phases → Stories** with file scopes, schema/API impacts, and acceptance criteria (strictly acyclic Go packages, sandbox-safe tests, `--mcp-stdio` stdout clean).
+3. **Phase Model, Context & Reasoning Table**.
+4. **Git Isolation Recommendation** (`feat/relational-entity-links`).
+5. **Open Tradeoffs / Decisions** (max 3 concise questions).
+
+Pause after outputting the plan and wait for my approval.
