@@ -1,0 +1,56 @@
+# Plan Only — High-Precision Search, Exact-Token Matching, Debounce & "Show All" UX
+
+Follow `AGENTS.md`, `.agent/rules/vex-workflow.md`, `.agent/skills/after-action-review/SKILL.md`, `.agent/skills/vex-rolodex-ui/SKILL.md`, `.agent/skills/vex-search-ranking/SKILL.md`, and `.agent/skills/vex-frontend-testing/SKILL.md`.
+**DO NOT write any production code yet.** Inspect the live repository first, produce a **Phases → Stories** plan on branch `feat/search-precision-ux`, and pause for my approval.
+
+## Step 1: Audit the Live Codebase First
+Inspect the current files on disk before designing:
+- `internal/indexer/store.go` (current `PRAGMA user_version`, `cards` / `cards_fts` schema, `SearchHybrid`, tier weights, relevance cliff, `SetMaxOpenConns(1)` rules)
+- `internal/models/card.go` (`EntityKey`, `ChipsText()`, `SearchableBody()`, location/country metadata fields)
+- `internal/search/service.go` (search result struct, converter/pattern precedence, `limit` handling)
+- `app_service.go` and `frontend/src/app/` (Wails RPC search signature, `VexBridgeService`, `AppComponent` input handling, `limit = 10` cap, Classic vs. Floating Deck result list)
+- `internal/indexer/starter_modules/*.json` (real code/chip shapes)
+
+Briefly summarize **current state vs. gaps** before presenting the plan.
+
+## Step 2: Scope (UX & Search Precision)
+
+### 1. Input Debounce & Short-Keystroke Guardrails (Performance + UX)
+- Add a **60–80 ms debounce** to active typing in `AppComponent` (bypassing debounce immediately on `Enter`, paste, or clear `✕`) so rapid keystrokes do not trigger wasted short-prefix SQLite scans or jarring result flicker when typing a longer word like `CA` → `Cargo`.
+- Gate **Tier 3 prefix FTS5** on queries with `>= 2` characters and **Tier 4 guarded fuzzy** on `>= 3` characters.
+
+### 2. Normalized Exact-Token Index (`card_exact_tokens`)
+- Add an idempotent SQLite migration (incrementing the live `PRAGMA user_version` cleanly in place with zero data loss) creating:
+  - `card_exact_tokens(card_id TEXT, token TEXT, field TEXT, PRIMARY KEY (card_id, token, field))` with an index on `(token, field)`.
+- Populate lowercase exact tokens at index time from:
+  - `entity_key`, `entity_code`, and parenthesized title codes (e.g., `(US)`, `(CA)`).
+  - Explicit `country_code` (from country metadata or the 2-char ISO prefix derived from `unlocode` on location cards, e.g., `CAYVR` → `ca`, `USSEA` → `us`).
+  - Split standalone chip tokens (splitting on `·`, `/`, whitespace) so `[CA]` or `[US]` resolves via strict B-tree lookup (`WHERE token = 'ca'`) and never prefix-matches `CAS` or `CTA`.
+- Weight `field` so a card whose own `entity_code` or `title` matches ranks above a `country_code` chip match.
+
+### 3. Strict Tier 1 Short-Circuit, Cliff Tightening & Tokenizer Hygiene
+- **Short-code short-circuit (2–3 alphanumeric chars like `CA`, `US`, `EK`):** If Tier 1 exact-token lookup returns **`>= 1` hit**, **stop immediately** — skip Tier 3 prefix (`"ca"*`) and Tier 4 fuzzy backfill completely so `CA` returns only exact Canada matches and never leaks `CAS` or `CTA`. If Tier 1 returns `0` hits, allow Tier 3 header-prefix so mid-word type-ahead still works.
+- **Relevance cliff tightening:** Raise the Tier 1 (`topScore >= 80`) cliff above Tier 3's ceiling (`>= 0.45 * topScore`) so weak prefix hits never backfill strong exact matches on longer queries either.
+- **Multi-token AND-first coverage & tokenizer hygiene:** Keep identifier columns unstemmed (`card_exact_tokens` / `unicode61`) while reserving `porter unicode61` for prose (`title`, `subtitle`, `body`). For multi-word queries, require AND-first token coverage across non-stopword query tokens.
+
+### 4. "Show All N Matches" UX (High-Cardinality Exact Queries like `US`)
+- Return `totalMatches` (total qualifying hits before `limit`) alongside `cards` from `SearchHybrid` → `SearchService` → `AppService` RPC → `VexBridgeService`.
+- Keep the default active search render capped at `limit = 10` for fast scanning.
+- When `totalMatches > cards.length`, render a clean, theme-aware, keyboard-accessible **`Show all N matches`** button at the bottom of the result list:
+  - **Scroll-trap guardrail:** Cap the expanded view at **50 cards** (if `totalMatches > 50`, button reads `Show 50 of N matches` and displays a quiet hint once expanded: *"Showing 50 of N — type a city or code to narrow"*).
+  - Works cleanly in both **Classic** and **Floating Deck** HUD styles, Light/Dark mode, and full `Tab` / `Shift+Tab` / `Enter` keyboard flow.
+  - Automatically resets back to `limit = 10` whenever the search query changes.
+
+### 5. Golden Precision Eval Suite (`search_eval_test.go`)
+- Add a table-driven Go test suite asserting exact top-1 rank, `totalMatches`, and zero-noise bounds across:
+  - 2-char exact codes (`CA` returns only exact matches with zero `CAS`/`CTA` leak; `US` reports accurate `totalMatches > 10`).
+  - 3-char codes (`AMS`), partial prefixes (`AM`), multi-word queries, and intentional non-matches.
+
+## Step 3: Required Plan Output
+1. **Current State vs. Gap Summary** (grounded in the inspected files).
+2. **Phases → Stories** with file scopes, schema/RPC/UI impacts, and acceptance criteria (strictly acyclic Go packages, sandbox-safe tests, `--mcp-stdio` stdout clean).
+3. **Phase Model, Context & Reasoning Table**.
+4. **Git Isolation Recommendation** (`feat/search-precision-ux`).
+5. **Open Tradeoffs / Decisions** (max 3 concise questions).
+
+Pause after outputting the plan and wait for my approval.
